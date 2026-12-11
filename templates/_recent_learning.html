@@ -1,0 +1,17 @@
+<section class="card card--pad home-recent recent-knowledge" aria-labelledby="recent-title">
+  <div class="section-head"><h2 id="recent-title">近期学习</h2></div>
+  {% if data.recent_points %}
+  <ul class="recent-list">
+    {% for item in data.recent_points %}
+    <li class="recent-item">
+      <span class="recent-item__state {{ 'is-ok' if item.mastered else 'is-pending' }}" aria-hidden="true"></span>
+      <div class="recent-item__body">
+        <a class="recent-point-title" href="{{ url_for('learning.chapter', chapter_id=item.chapter, _anchor=item.point) }}"><strong>{{ item.point_title }}</strong></a>
+        <span>{{ item.chapter_title }} · 已练 {{ item.answered }}/{{ item.total }} 题 · {{ item.at[:16] }}</span>
+      </div>
+      <a class="button compact" href="{{ url_for('quiz', chapter_id=item.chapter, knowledge_id=item.point, type='all') }}">继续练习</a>
+    </li>
+    {% endfor %}
+  </ul>
+  {% else %}<p class="empty">还没有作答记录。</p>{% endif %}
+</section>

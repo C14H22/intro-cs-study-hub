@@ -5,6 +5,13 @@
   const params = new URLSearchParams(location.search);
   const names = { all: "全部题型", single: "单项选择", short_answer: "填空／简答", matching: "术语配对", essay: "综合应用" };
   let point = params.get("knowledge_id") || "";
+  let wrongMode = params.get('mode') === 'wrong';
+  let questionId = params.get('question_id') || '';
+  function scopeQuery(url) {
+    if (wrongMode) url.searchParams.set('mode','wrong');
+    if (questionId) url.searchParams.set('question_id',questionId);
+    return url;
+  }
   const explicitType = Object.hasOwn(names, params.get("type"));
   const startsInPractice = explicitType || Boolean(point);
   const keepTypeAcrossChapters = explicitType && !params.has("chapter_id") && !point;
@@ -31,6 +38,9 @@
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), 15000);
     try {
+      if (options.method && options.method !== 'GET') {
+        options.headers = {...options.headers, 'X-CSRF-Token': document.querySelector('meta[name="csrf-token"]')?.content || ''};
+      }
       const response = await fetch(url, { ...options, signal: controller.signal });
       const data = await response.json().catch(() => null);
       if (!response.ok) throw new Error(data?.error?.message || "服务暂时不可用，请稍后重试。");
@@ -53,7 +63,7 @@
       practice: find("practice-title").textContent,
       results: "练习结果",
     };
-    find("page-title").textContent = titles[panel];
+    find("page-title").textContent = (wrongMode ? "错题重练 · " : "") + titles[panel];
     find("page-context").textContent = panel === "chapters" || panel === "setup" ? "题库刷题" : "题库刷题 · " + activeTitle;
     if (focus) find(panel === "chapters" ? "page-title" : panel + "-title").focus();
   }
@@ -235,8 +245,8 @@
 
   function renderChapters() {
     renderTypes();
-    find("filter").hidden = !point && !pointChapter;
-    find("filter-text").textContent = point ? (knowledgeTitle || point) : chapters.find(c => c.code === pointChapter)?.title || "";
+    find("filter").hidden = !point && !pointChapter && !wrongMode && !questionId;
+    find("filter-text").textContent = (wrongMode ? "错题重练 · " : "") + (point ? (knowledgeTitle || point) : chapters.find(c => c.code === pointChapter)?.title || "全部章节");
     const selected = chapters.filter(c => countFor(c) > 0 && c.title.toLowerCase().includes(chapterSearch));
     find("chapter-list").replaceChildren(...selected.map(c => {
       const card = element("article", "", "chapter-card panel");
@@ -279,6 +289,7 @@
       const url = new URL(page.dataset.chaptersUrl + "/" + encodeURIComponent(chapter.code) + "/questions", location.origin);
       if (requestedType !== "all") url.searchParams.set("type", requestedType);
       if (point) url.searchParams.set("knowledge_id", point);
+      scopeQuery(url);
       const data = await request(url);
       if (!Array.isArray(data.questions)) throw new Error("题目格式异常。");
       if (!data.questions.length) { status.textContent = "该范围暂无这类题，请选择其他题型。"; return; }
@@ -290,7 +301,7 @@
       activeTitle = chapter.title;
       activeChapter = chapter;
       renderTypes();
-      const scopeURL = new URL(location.href);
+      const scopeURL = scopeQuery(new URL(location.href));
       scopeURL.searchParams.set('chapter_id', chapter.code);
       scopeURL.searchParams.set('type', kind);
       if (point) scopeURL.searchParams.set('knowledge_id', point); else scopeURL.searchParams.delete('knowledge_id');
@@ -321,6 +332,7 @@
       const url = new URL(page.dataset.chaptersUrl, location.origin);
       if (pointChapter) url.searchParams.set('chapter_id', pointChapter);
       if (point) url.searchParams.set("knowledge_id", point);
+      scopeQuery(url);
       const data = await request(url);
       chapters = data.chapters;
       knowledgeTitle = data.knowledge_title || "";
@@ -439,7 +451,8 @@
     if (busy) return;
     if (!find("practice").hidden && answers.some(answered) &&
         !window.confirm("返回将结束本次练习，确定继续吗？")) return;
-    const reload = Boolean(point || pointChapter);
+    const reload = Boolean(point || pointChapter || wrongMode || questionId);
+    wrongMode = false; questionId = "";
     point = "";
     pointChapter = "";
     chapterSearch = "";

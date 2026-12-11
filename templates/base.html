@@ -4,13 +4,32 @@
   <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="description" content="计算机科学导论：知识点、课件与练习。">
   <title>{% block title %}CS Study · 计算机科学导论{% endblock %}</title>
-  <script>try{document.documentElement.dataset.theme=localStorage.getItem('cs-theme')||(matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light')}catch{}</script>
+  <script>
+  (()=>{const root=document.documentElement;
+    try{root.dataset.theme=localStorage.getItem('cs-theme')||(matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light')}catch{}
+    try{root.dataset.sidebar=JSON.parse(localStorage.getItem('cs-sidebar-open')??'true')===false?'collapsed':'expanded'}catch{}
+  })();
+  </script>
+  <style>html{background:#f6f8fb}html[data-theme=dark]{background:#0b1120}</style>
+  <meta name="csrf-token" content="{{ session.get('account_csrf','') }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/tokens.css') }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/app.css') }}">
   <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/integration.css') }}">
+  {% if session.get('account_name') %}<link rel="stylesheet" href="{{ url_for('static', filename='css/tutor.css') }}">{% endif %}
+  {% if workspace_module is defined %}
+  <link rel="preload" as="image" href="{{ url_for('static', filename='img/hero/band-plaza.jpg') }}">
+  <link rel="preload" as="font" type="font/woff2" crossorigin href="{{ url_for('static', filename='fonts/noto-serif-sc-subset.woff2') }}">
+  {% endif %}
+  {% block head_extra %}{% endblock %}
   <script src="{{ url_for('static', filename='js/site.js') }}" defer></script>
 </head>
 <body>
   <a class="skip-link" href="#main-content">跳到内容</a>
   {% block site_layout %}
+  {% include '_icons.html' %}
+  {% set in_workspace = workspace_module is defined %}
+  {% if in_workspace %}
   <div class="study-shell" data-module="{{ workspace_module|default('learn') }}" data-chapter="{{ nav_chapter_id|default('') }}" data-knowledge="{{ nav_knowledge_id|default('') }}">
     <aside class="study-sidebar" id="study-sidebar" aria-label="课程目录">
       <div class="brand-row">
@@ -59,12 +78,39 @@
             <a href="{{ scope_link(module, nav_chapter_id or none, nav_knowledge_id or none) }}" data-module-link="{{ module }}" data-module-home="{{ scope_link(module) }}"{% if workspace_module == module %} aria-current="page"{% endif %}>{{ label }}</a>
           {% endfor %}
         </nav>
+        <div class="workspace-tools"><a href="{{ url_for('site.overview') }}">学情</a><a href="{{ url_for('site.wrongbook') }}">错题本</a><a href="{{ url_for('community.index') }}">讨论</a></div>
+        <a class="button primary workspace-home" href="{{ url_for('study_index') }}"><svg class="icon" aria-hidden="true"><use href="#i-home"></use></svg><span>返回学习首页</span></a>
       </header>
-      <main id="main-content" class="{% block main_class %}module-content{% endblock %}">{% block content %}{% endblock %}</main>
+  {% else %}
+  <div class="portal-shell" data-study-context data-module="learn" data-chapter="" data-knowledge="">
+    <header class="portal-header">
+      <a class="site-brand" href="{{ url_for('study_index') }}">CS Study<span class="brand-period">.</span></a>
+      <nav class="portal-navigation" aria-label="站点导航">
+        {% for endpoint,label in [('study_index','学习首页'),('learning.chapters','课程学习'),('site.overview','学情分析'),('site.wrongbook','错题本'),('community.index','讨论区'),('site.calendar','日历')] %}
+        <a href="{{ url_for(endpoint) }}"{% if request.endpoint == endpoint or (endpoint == 'community.index' and request.blueprint == 'community') %} aria-current="page"{% endif %}>{{label}}</a>
+        {% endfor %}
+      </nav>
+      <div class="portal-account">
+        {% if is_admin %}<a class="button compact" href="{{url_for('admin.dashboard')}}">管理后台</a>{% endif %}
+        <span>{{ current_user.display_name if current_user else session.get('account_nickname',session.get('account_name','')) }}</span>
+        <button type="button" class="icon-button" data-global-theme aria-label="切换深浅色">◐</button>
+        <form action="{{url_for('account.logout')}}" method="post"><input type="hidden" name="csrf_token" value="{{session.get('account_csrf','')}}"><button class="button compact" type="submit">退出登录</button></form>
+      </div>
+    </header>
+    <div class="portal-main">
+  {% endif %}
+      <main id="main-content" class="{% if in_workspace %}module-content{% else %}page portal-content{% endif %}">
+        {% with messages = get_flashed_messages(with_categories=true) %}{% if messages %}<div class="flash-stack" role="status">{% for category,message in messages %}<p class="flash flash--{{category}}">{{message}}</p>{% endfor %}</div>{% endif %}{% endwith %}
+        {% block banner %}{% endblock %}
+        {% block content %}{% endblock %}
+      </main>
       {% if session.get('account_name') %}
         {% include 'tutor.html' %}
       {% endif %}
     </div>
   </div>
+  <script src="{{ url_for('static', filename='js/app.js') }}" defer></script>
+  <script src="{{ url_for('static', filename='js/portal.js') }}" defer></script>
+  {% block scripts %}{% endblock %}
   {% endblock %}
 </body></html>

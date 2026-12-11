@@ -1,6 +1,6 @@
 (() => {
   const widget = document.querySelector('.study-tutor');
-  const shell = document.querySelector('.study-shell');
+  const shell = document.querySelector('.study-shell') || document.querySelector('[data-study-context]');
   if (!widget || !shell) return;
 
   const panel = widget.querySelector('.tutor-panel');
@@ -15,6 +15,69 @@
   const intro = log.firstElementChild;
   let history = [];
   let pending = false;
+  let dock = null;
+  let dragging = null;
+  let ignoreClickUntil = 0;
+  try {
+    const saved = JSON.parse(localStorage.getItem('cs-tutor-position'));
+    if (saved && Number.isFinite(saved.x) && Number.isFinite(saved.y)) {
+      dock = {x:Math.max(0,Math.min(1,saved.x)),y:Math.max(0,Math.min(1,saved.y))};
+    }
+  } catch {}
+
+  function positionTutor() {
+    const box = widget.getBoundingClientRect();
+    if (!box.width || !box.height) return;
+    const width = window.innerWidth, height = window.innerHeight, edge = 12;
+    const right = dock ? dock.x * width : width - (width <= 600 ? 12 : 22);
+    const bottom = dock ? dock.y * height : height - 18;
+    const left = Math.max(edge, Math.min(width-box.width-edge, right-box.width));
+    const top = Math.max(edge, Math.min(height-box.height-edge, bottom-box.height));
+    widget.style.insetInlineEnd = 'auto';
+    widget.style.insetBlockEnd = 'auto';
+    widget.style.left = left + 'px';
+    widget.style.top = top + 'px';
+  }
+
+  function startDrag(event) {
+    if (event.button !== 0 || event.target.closest('.tutor-header button')) return;
+    const box = widget.getBoundingClientRect();
+    dragging = {id:event.pointerId,x:event.clientX,y:event.clientY,right:box.right,bottom:box.bottom,moved:false,handle:event.currentTarget};
+    event.currentTarget.setPointerCapture?.(event.pointerId);
+  }
+  function moveDrag(event) {
+    if (!dragging || event.pointerId !== dragging.id) return;
+    const dx=event.clientX-dragging.x,dy=event.clientY-dragging.y;
+    if (!dragging.moved && Math.hypot(dx,dy)<5) return;
+    dragging.moved=true;
+    widget.classList.add('is-dragging');
+    dock={x:(dragging.right+dx)/window.innerWidth,y:(dragging.bottom+dy)/window.innerHeight};
+    positionTutor();
+    event.preventDefault();
+  }
+  function endDrag(event) {
+    if (!dragging || event.pointerId !== dragging.id) return;
+    if (dragging.moved) {
+      const box=widget.getBoundingClientRect();
+      dock={x:box.right/window.innerWidth,y:box.bottom/window.innerHeight};
+      try { localStorage.setItem('cs-tutor-position',JSON.stringify(dock)); } catch {}
+      ignoreClickUntil=Date.now()+300;
+    }
+    const handle=dragging.handle;
+    dragging=null;
+    widget.classList.remove('is-dragging');
+    if (handle.hasPointerCapture?.(event.pointerId)) handle.releasePointerCapture(event.pointerId);
+  }
+  [toggle,widget.querySelector('.tutor-header')].forEach(handle=>{
+    handle.addEventListener('pointerdown',startDrag);
+    handle.addEventListener('pointermove',moveDrag);
+    handle.addEventListener('pointerup',endDrag);
+    handle.addEventListener('pointercancel',endDrag);
+    handle.addEventListener('lostpointercapture',endDrag);
+  });
+  window.addEventListener('resize',positionTutor);
+  if (window.ResizeObserver) new ResizeObserver(positionTutor).observe(widget);
+  positionTutor();
 
   function setStatus(message) {
     status.textContent = message;
@@ -23,6 +86,7 @@
 
   function show(open) {
     panel.hidden = !open;
+    positionTutor();
     toggle.setAttribute('aria-expanded', String(open));
     if (open) {
       updateContext();
@@ -64,7 +128,14 @@
     return entry;
   }
 
-  toggle.addEventListener('click', () => show(panel.hidden));
+  toggle.addEventListener('click', () => { if (Date.now() >= ignoreClickUntil) show(panel.hidden); });
+  document.querySelectorAll('[data-tutor-launch],[data-tutor-prompt]').forEach(button => {
+    button.addEventListener('click', () => {
+      show(true);
+      if (button.dataset.tutorPrompt) input.value = button.dataset.tutorPrompt;
+      input.focus();
+    });
+  });
   widget.querySelector('[data-tutor-close]').addEventListener('click', () => show(false));
   panel.addEventListener('keydown', event => {
     if (event.key === 'Escape') {
@@ -101,7 +172,7 @@
           question,
           chapter: shell.dataset.chapter || '',
           point: shell.dataset.knowledge || '',
-          module: shell.dataset.module,
+          module: shell.dataset.module || 'learn',
           history,
         }),
         signal: controller.signal,

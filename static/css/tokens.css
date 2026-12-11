@@ -1,0 +1,94 @@
+:root{
+  /* ---- 品牌色：校徽蓝 + 校徽金 ---- */
+  --brand: #335d8b;
+  --brand-deep: #23476e;
+  --brand-bright: #426fa1;
+  --brand-soft: #eaf2fa;
+  --brand-line: #c2d8ec;
+
+  /* ---- 辅助色 ---- */
+  --gold: #b8862b;
+  --gold-bright: #e8b33d;
+  --gold-soft: #fbf2dd;
+  --gold-line: #edd9a8;
+
+  --teal: #0f7d6e;
+  --teal-soft: #e3f3f0;
+  --amber: #b8862b;
+  --amber-soft: #fbf2dd;
+  --rose: #b23a52;
+  --rose-soft: #fbe9ec;
+  --violet: #5b52b8;
+  --violet-soft: #eceafb;
+
+  /* ---- 中性色：暖纸底，避免冷灰 ---- */
+  --ink: #101f2e;
+  --ink-2: #33475c;
+  --muted: #5f7288;
+  --muted-2: #8b9aab;
+  --line: #e5e0d4;
+  --line-strong: #d3ccbb;
+  --paper: #ffffff;
+  --canvas: #f7f5f0;
+  --canvas-2: #efebe2;
+
+  /* ---- 形状：学术刊物式的克制圆角 ---- */
+  --r-xs: 2px;
+  --r-sm: 3px;
+  --r-md: 4px;
+  --r-lg: 6px;
+  --r-xl: 10px;
+  --r-pill: 999px;
+
+  /* ---- 阴影：只做极轻的层次，靠线不靠影 ---- */
+  --sh-1: 0 1px 2px rgba(16, 31, 46, .05);
+  --sh-2: 0 2px 10px rgba(16, 31, 46, .07);
+  --sh-3: 0 14px 40px rgba(16, 31, 46, .12);
+  --sh-brand: 0 6px 18px rgba(0, 88, 155, .22);
+
+  /* ---- 版式 ---- */
+  --font: "PingFang SC", "Microsoft YaHei", "Segoe UI", system-ui, -apple-system, sans-serif;
+  --font-serif: "Noto Serif SC Site", "Noto Serif SC", "Songti SC", "SimSun", Georgia, serif;
+  --font-num: "SF Mono", "Cascadia Mono", ui-monospace, "Consolas", monospace;
+
+  /* ---- 布局 ---- */
+  --shell: 1280px;
+  --topbar-h: 72px;
+
+  /* ---- 深色题头带（每页顶部那段） ---- */
+  --banner-deep: #00182b;
+  --banner-mid: #23476e;
+  --banner-edge: rgba(232, 179, 61, .42);
+  --banner-h: clamp(280px, 27vw, 372px);
+  --banner-h-compact: clamp(188px, 16vw, 240px);
+
+  /* ---- 图片资源（全部指向 static/img/，改图只改这里） ---- */
+  --site-brand-logo: url("../img/logo-tongji-256.png");
+  --site-header-image: none;
+  --site-bg-image: none;
+  --site-auth-image: url("../img/campus-river.jpg");
+  --site-hero-image: url("../img/campus-library.jpg");
+  --site-mascot-image: url("../img/illus/reading-notes_dg9z.svg");
+  --site-mascot-width: 132px;
+
+  /* ---- 动效 ---- */
+  --t-fast: .14s;
+  --t: .24s;
+  --t-slow: .5s;
+  --ease: cubic-bezier(.22, .61, .36, 1);
+
+  /* 旧页面（quiz.css / learning.css）沿用的变量名 */
+  --clay: var(--brand-deep);
+  --cool-light: var(--brand-soft);
+  --warm-light: var(--gold-soft);
+ --blue:var(--brand);--blue-text:#fff;--bg:#f6f8fb;--panel:var(--paper);--soft:var(--brand-soft);--hover:#edf2f7;
+ --danger:#aa4149;--success:#2b745a;--radius:10px;
+ color-scheme:light;font-family:var(--font);font-size:16px;
+}
+:root[data-theme=dark]{
+ color-scheme:dark;--brand:#aec8f3;--brand-deep:#c1d4f1;--brand-bright:#d3e1fa;--brand-soft:#24344f;--brand-line:#435977;
+ --ink:#edf2fa;--ink-2:#c7d1e1;--muted:#aab8cd;--muted-2:#9aa9bf;--line:#344257;--line-strong:#47576d;
+ --paper:#172235;--canvas:#0b1120;--canvas-2:#202c40;--bg:#0b1120;--panel:#172235;--blue-text:#11223b;
+ --soft:#24344f;--hover:#202f46;--danger:#f0a1aa;--success:#9bd6bd;--gold-soft:#3f3521;--teal-soft:#173e3b;
+ --rose-soft:#482c3a;--violet-soft:#33304c;--banner-deep:#0b1728;--banner-mid:#234365;
+}

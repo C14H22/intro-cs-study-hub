@@ -28,6 +28,8 @@ def connect(db_path):
 def init_schema(conn):
     with open(SCHEMA_PATH, "r", encoding="utf-8") as f:
         conn.executescript(f.read())
+    from quiz.db import upgrade_submission_owners
+    upgrade_submission_owners(conn)
     conn.commit()
 
 
