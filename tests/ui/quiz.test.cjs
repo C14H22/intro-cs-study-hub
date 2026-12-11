@@ -5,27 +5,31 @@ const path = require('node:path');
 const { JSDOM } = require('jsdom');
 const root = path.resolve(__dirname, '../..');
 const source = fs.readFileSync(path.join(root, 'static/js/quiz.js'), 'utf8');
+const historySource = fs.readFileSync(path.join(root, 'static/js/practice-history.js'), 'utf8');
 const template = fs.readFileSync(path.join(root, 'templates/quiz.html'), 'utf8');
 const tick = () => new Promise((resolve) => setImmediate(resolve));
 
-async function start(kind = 'single', search = null) {
+async function start(kind = 'single', search = null, { storage = {}, saved = new Map(), account = 'student' } = {}) {
   const dom = new JSDOM('<!doctype html><html><body>' + template + '</body></html>', {
     url: 'http://localhost/quiz?' + (search ?? ('chapter_id=ch01&type=' + kind)),
     runScripts: 'outside-only',
   });
   const { window } = dom;
   const page = window.document.querySelector('.quiz-page');
-  Object.assign(page.dataset, { chaptersUrl: '/quiz/api/chapters', submitUrl: '/quiz/api/submit', reviewUrl: '/quiz/api/self-review' });
-  window.confirm = () => true;
+  Object.assign(page.dataset, { chaptersUrl: '/quiz/api/chapters', submitUrl: '/quiz/api/submit',
+    reviewUrl: '/quiz/api/self-review', historyUrl: '/quiz/api/history', account, csrf: 'session-token' });
+  for (const [key, value] of Object.entries(storage)) window.localStorage.setItem(key, value);
   window.HTMLDialogElement.prototype.showModal = function () { this.open = true; };
   const calls = [];
-  let failNext = false;
+  let failQuestion;
   const kinds = ['single', 'short_answer', 'matching', 'essay'];
   window.fetch = async (url, options = {}) => {
     const endpoint = String(url);
     const body = options.body ? JSON.parse(options.body) : null;
     calls.push({ endpoint, body });
-    if (endpoint === '/quiz/api/submit' && failNext) { failNext = false; throw new TypeError('offline'); }
+    if (endpoint === '/quiz/api/submit' && (failQuestion === true || failQuestion === body.question_id)) {
+      failQuestion = null; throw new TypeError('offline');
+    }
     let data;
     if (new URL(endpoint, 'http://localhost').pathname === '/quiz/api/chapters') {
       const params=new URL(endpoint,'http://localhost').searchParams;
@@ -53,13 +57,110 @@ async function start(kind = 'single', search = null) {
       knowledge_links: [{ title: '布尔运算', url: '/chapters/ch01#ch01-k02' }],
     };
     else if (endpoint === '/quiz/api/self-review') data = body;
+    else if (endpoint === '/quiz/api/history') {
+      data = { attempts: [...saved.entries()].map(([id, { snapshot }]) => ({
+        id, title: snapshot.title, kind: snapshot.kind, updatedAt: snapshot.updatedAt,
+        total: snapshot.questions.length, complete: snapshot.complete,
+        answered: snapshot.answers.filter(answer => answer?.trim()).length,
+      })) };
+    } else if (endpoint.startsWith('/quiz/api/history/')) {
+      const id = endpoint.split('/').at(-1);
+      if (options.method === 'PUT') {
+        assert.equal(options.headers['X-CSRF-Token'], 'session-token');
+        saved.set(id, body);
+      }
+      data = saved.get(id);
+      if (!data) return { ok: false, status: 404, json: async () => ({ error: { message: '未找到这次练习。' } }) };
+    }
     else throw new Error('Unexpected URL: ' + endpoint);
     return { ok: true, json: async () => data };
   };
-  window.eval(source);
+  window.eval(historySource + "\n" + source);
   await tick(); await tick();
-  return { dom, window, doc: window.document, calls, fail: () => { failNext = true; } };
+  return { dom, window, doc: window.document, calls, fail: (question = true) => { failQuestion = question; } };
 }
+
+function answer(ui, value = 'A') {
+  const field = ui.doc.querySelector('textarea, #quiz-term, input[value=' + value + ']');
+  if (field.type === 'radio') field.checked = true;
+  else field.value = value;
+  field.dispatchEvent(new ui.window.Event('input', { bubbles: true }));
+}
+
+function confirmSubmit(ui) {
+  ui.doc.querySelector('#quiz-form').dispatchEvent(new ui.window.Event('submit', { bubbles: true, cancelable: true }));
+  const dialog = ui.doc.querySelector('#quiz-confirm');
+  assert.equal(dialog.open, true);
+  dialog.returnValue = 'submit';
+  dialog.dispatchEvent(new ui.window.Event('close'));
+}
+
+test('an immediate exit preserves the current question and ungraded answers for the same account', async () => {
+  const first = await start('essay');
+  first.doc.querySelector('textarea').value = '记录一\n继续写';
+  first.doc.querySelector('textarea').dispatchEvent(new first.window.Event('input', { bubbles: true }));
+  first.doc.querySelector('#quiz-next').click();
+  const search = first.window.location.search.slice(1);
+  const storage = { ...first.window.localStorage };
+  first.dom.window.close();
+
+  const reopened = await start('essay', search, { storage });
+  assert.match(reopened.doc.querySelector('#quiz-position').textContent, /第 2 \/ 2/);
+  assert.match(reopened.doc.querySelector('#quiz-progress-text').textContent, /1 \/ 2/);
+  reopened.doc.querySelector('#quiz-previous').click();
+  assert.equal(reopened.doc.querySelector('textarea').value, '记录一\n继续写');
+  reopened.doc.querySelector('#quiz-open-history').click();
+  await tick();
+  assert.match(reopened.doc.querySelector('#quiz-history-list').textContent, /进行中.*继续作答/);
+  reopened.dom.window.close();
+
+  const otherAccount = await start('essay', 'history=1', { storage, account: 'other-student' });
+  assert.equal(otherAccount.doc.querySelector('#quiz-history-list').children.length, 0);
+  otherAccount.dom.window.close();
+});
+
+test('reopening a partially submitted attempt only retries ungraded questions and keeps separate attempts', async () => {
+  const first = await start();
+  answer(first);
+  first.doc.querySelector('#quiz-next').click();
+  answer(first);
+  first.fail(2);
+  confirmSubmit(first);
+  await tick(); await tick();
+  assert.match(first.doc.querySelector('#quiz-submit').textContent, /重试/);
+  const storage = { ...first.window.localStorage };
+  const search = first.window.location.search.slice(1);
+  first.dom.window.close();
+
+  const saved = new Map();
+  const resumed = await start('single', search, { storage, saved });
+  resumed.doc.querySelector('#quiz-form').dispatchEvent(new resumed.window.Event('submit', { cancelable: true }));
+  await tick(); await tick();
+  assert.deepEqual(resumed.calls.filter(call => call.endpoint === '/quiz/api/submit').map(call => call.body.question_id), [2]);
+  assert.equal(resumed.doc.querySelector('#quiz-results').hidden, false);
+  assert.equal(resumed.doc.querySelectorAll('.quiz-your-answer').length, 2);
+  await new Promise(resolve => setTimeout(resolve, 450));
+  assert.equal(saved.size, 1);
+  resumed.dom.window.close();
+
+  const newSession = await start('single', 'history=1', { saved });
+  assert.match(newSession.doc.querySelector('#quiz-history-list').textContent, /已提交/);
+  newSession.doc.querySelector('#quiz-history-list button').click();
+  await tick();
+  assert.equal(newSession.doc.querySelector('#quiz-results').hidden, false);
+  assert.equal(newSession.doc.querySelector('#quiz-percent').textContent, '100%');
+  assert.equal(newSession.calls.some(call => call.endpoint === '/quiz/api/submit'), false);
+  newSession.doc.querySelector('#quiz-results [data-quiz-back]').click();
+  await tick();
+  newSession.doc.querySelector('#quiz-chapter-list button').click();
+  newSession.doc.querySelector('#quiz-start').click();
+  await tick(); await tick();
+  answer(newSession);
+  newSession.doc.querySelector('#quiz-open-history').click();
+  await tick();
+  assert.equal(newSession.doc.querySelector('#quiz-history-list').children.length, 2);
+  newSession.dom.window.close();
+});
 
 test('four type blocks load; choices survive navigation and a single check locks only that question', async () => {
   const ui = await start(); const { doc, window } = ui;
@@ -95,7 +196,13 @@ test('written answers keep line breaks, are not reported as wrong, and persist s
   await tick(); await tick();
   assert.equal(ui.calls.at(-1).body.assessment, 'mastered');
   assert.match(doc.querySelector('#quiz-feedback').textContent, /自评已保存/);
+  const search = window.location.search.slice(1);
+  const storage = { ...window.localStorage };
   ui.dom.window.close();
+  const restored = await start('essay', search, { storage });
+  assert.equal(restored.doc.querySelector('textarea').value, 'Overflow\n截断');
+  assert.equal(restored.doc.querySelector('#quiz-feedback button[aria-pressed=true]').textContent, '已掌握');
+  restored.dom.window.close();
 });
 
 test('matching select and failed request preserve the selected answer for retry', async () => {

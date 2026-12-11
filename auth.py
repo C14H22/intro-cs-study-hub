@@ -31,6 +31,17 @@ def init_auth(app):
                 key TEXT PRIMARY KEY,
                 value TEXT NOT NULL
             );
+            CREATE TABLE IF NOT EXISTS practice_attempts (
+                username_key TEXT NOT NULL REFERENCES accounts(username_key),
+                id TEXT NOT NULL,
+                revision TEXT NOT NULL,
+                updated_at INTEGER NOT NULL,
+                summary TEXT NOT NULL,
+                snapshot TEXT NOT NULL,
+                PRIMARY KEY (username_key, id)
+            );
+            CREATE INDEX IF NOT EXISTS practice_attempts_by_account
+                ON practice_attempts (username_key, updated_at DESC);
         """)
         db.execute("BEGIN IMMEDIATE")
         columns = {column[1] for column in db.execute("PRAGMA table_info(accounts)")}

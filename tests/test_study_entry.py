@@ -37,6 +37,7 @@ def test_registration_opens_study_home_and_old_accounts_can_return(tmp_path, mon
     landing = client.get("/study").get_data(as_text=True)
     assert "你好，像素同学" in landing
     assert all(f'href="{path}"' in landing for path in ("/chapters", "/slides", "/quiz"))
+    assert 'href="/quiz?history=1"' in landing
     assert client.get("/chapters/ch01").status_code == 200
     assert client.post("/logout", data={"csrf_token": token(client, "/study")}).location == "/"
 

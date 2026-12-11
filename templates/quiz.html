@@ -2,10 +2,26 @@
 {% block title %}题库刷题 · CS Study{% endblock %}
 {% block content %}
 <link rel="stylesheet" href="{{ url_for('static', filename='css/quiz.css') }}">
+<script src="{{ url_for('static', filename='js/practice-history.js') }}" defer></script>
 <script src="{{ url_for('static', filename='js/quiz.js') }}" defer></script>
-<section class="quiz-page" data-quiz-view="chapters" data-chapters-url="{{ url_for('quiz.list_chapters') }}" data-submit-url="{{ url_for('quiz.submit') }}" data-review-url="{{ url_for('quiz.self_review') }}">
-  <header class="page-heading"><div><p class="eyebrow" id="quiz-page-context">题库刷题</p><h1 id="quiz-page-title" tabindex="-1">选择要练习的章节</h1></div></header>
+<section class="quiz-page" data-quiz-view="chapters"
+  data-chapters-url="{{ url_for('quiz.list_chapters') }}" data-submit-url="{{ url_for('quiz.submit') }}"
+  data-review-url="{{ url_for('quiz.self_review') }}" data-history-url="{{ url_for('practice_history.list_attempts') }}"
+  data-account="{{ session['account_name'].casefold() }}" data-csrf="{{ session['account_csrf'] }}">
+  <header class="page-heading">
+    <div><p class="eyebrow" id="quiz-page-context">题库刷题</p><h1 id="quiz-page-title" tabindex="-1">选择要练习的章节</h1></div>
+    <div class="heading-actions">
+      <button class="button" id="quiz-open-history" type="button">做题记录</button>
+      <button class="button" id="quiz-new-practice" type="button" data-quiz-back hidden>选择章节</button>
+    </div>
+  </header>
   <noscript><p>请启用 JavaScript 后刷新页面。</p></noscript>
+  <p id="quiz-save-status" class="quiz-message" role="status"></p>
+  <section id="quiz-history" aria-labelledby="quiz-page-title" hidden>
+    <p id="quiz-history-status" class="quiz-message" role="status"></p>
+    <div id="quiz-history-list" class="quiz-history-list"></div>
+    <button id="quiz-reload-history" class="button" type="button" hidden>重新加载记录</button>
+  </section>
   <section id="quiz-chapters" aria-labelledby="quiz-chapters-title">
     <div id="quiz-filter" class="quiz-filter" hidden><span id="quiz-filter-text"></span><button id="quiz-clear-filter" type="button">全部章节与知识点</button></div>
     <h2 id="quiz-chapters-title" class="sr-only">题库章节</h2>
