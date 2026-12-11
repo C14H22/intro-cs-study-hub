@@ -59,11 +59,11 @@ def test_learning_counts_and_empty_chapters(app, monkeypatch):
     assert sum(c["unmapped_count"] for c in catalog.values()) == 0
     for code in ("ch00", "ch12"):
         html = client.get(f"/chapters/{code}").get_data(as_text=True)
-        assert "本章暂无配套题库" in html
-        assert "knowledge_id=" not in html
+        assert 'disabled>暂无练习' in html
+        assert 'compact practice-link' not in html
     for code in ("ch01", "ch04", "tb12"):
         html = client.get(f"/chapters/{code}").get_data(as_text=True)
-        assert f'本章 {catalog[code]["question_count"]} 道题' in html
+        assert 'class="group-map"' in html
         for point in catalog[code]["points"]:
             if point["question_count"]:
                 assert f'knowledge_id={point["id"]}' in html
@@ -112,29 +112,25 @@ def test_all_knowledge_summary_counts_match_actual_questions(client):
             assert count == sum(q['qtype'] == kind for q in questions)
 
 
-def test_every_topic_remains_visible_in_map_and_practice_stays_below(app, monkeypatch):
+def test_group_only_maps_cover_all_topics_without_changing_anchors(app, monkeypatch):
     import re
-    import xml.etree.ElementTree as ET
     from app import app as website
     from learning.mindmap import build_mindmap
     monkeypatch.setitem(website.config, 'DATABASE', app.config['DATABASE'])
     client = website.test_client()
-    ns = {'s': 'http://www.w3.org/2000/svg'}
     for code, chapter in CHAPTERS.items():
         response = client.get(f'/chapters/{code}')
         assert response.status_code == 200
         html = response.get_data(as_text=True)
-        svg_markup = re.search(r'<svg class="mind-tree".*?</svg>', html, re.S).group()
-        svg = ET.fromstring(svg_markup)
-        links = svg.findall('.//s:a', ns)
-        assert {link.attrib['href'][1:] for link in links} == {p['id'] for p in chapter['points']}
-        assert all(link.attrib['href'].startswith('#') for link in links)
-        assert '/quiz?' not in svg_markup
+        ids = [ident for value in re.findall(r'data-point-ids="([^"]+)"', html) for ident in value.split()]
+        assert set(ids) == {p['id'] for p in chapter['points']}
+        assert len(ids) == len(set(ids))
+        assert '<svg class="mind-tree"' not in html
+        assert all(f'id="{p["id"]}"' in html for p in chapter['points'])
         if code not in {'ch00', 'ch12'}:
-            assert html.index('class="practice-link"') > html.index('class="point-list"')
+            assert html.index('compact practice-link') > html.index('class="point-list"')
             assert 'type=all' in html
         layout = build_mindmap(chapter)
-        for group in layout['groups']:
-            for leaf in group['leaves']:
-                assert 30 < leaf['y'] < layout['height'] - 30
-                assert len(leaf['lines']) <= 3
+        assert all(group['point_ids'] for group in layout['groups'])
+        if code == 'ch01':
+            assert [g['title'] for g in layout['groups']] == ['位与主存', '逻辑验错', '数值表示', '编码与压缩']

@@ -36,8 +36,17 @@ def load_all_files():
     data = {}
     for fp in files:
         with open(fp, "r", encoding="utf-8") as f:
-            data[fp] = json.load(f)
+            document = json.load(f)
+            if document.get('chapter', {}).get('code') != 'demo':
+                data[fp] = document
     return data
+
+
+def remove_demo_questions(conn):
+    """Remove only the legacy demo chapter; foreign-key cascades clear its children."""
+    count = conn.execute("SELECT COUNT(*) FROM questions q JOIN chapters c ON c.id=q.chapter_id WHERE c.code='demo'").fetchone()[0]
+    conn.execute("DELETE FROM chapters WHERE code='demo'")
+    return count
 
 
 def validate(data):
@@ -253,6 +262,7 @@ def main():
     conn = connect(db_path)
     init_schema(conn)
 
+    # Existing databases are cleaned by the backed-up importer or cleanup script.
     pre = conn.execute("SELECT ext_id FROM questions").fetchall()
     pre_existing_ext_ids = {r[0] for r in pre}
     global_kp_map = {}

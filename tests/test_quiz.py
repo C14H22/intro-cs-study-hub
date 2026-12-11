@@ -1,5 +1,6 @@
 """刷题后端接口测试，覆盖需求中的 A1 ~ A10。"""
 import subprocess
+import sqlite3
 import sys
 from pathlib import Path
 
@@ -61,27 +62,32 @@ def test_a4_no_answer_leak(client):
 
 
 # A5：提交正确答案 → 200，correct=true，带 explanation 和 knowledge_point.code
-def test_a5_submit_correct(client):
+def test_a5_submit_correct(client, app):
+    with sqlite3.connect(app.config['DATABASE']) as db:
+        qid, correct = db.execute("SELECT q.id,o.label FROM questions q JOIN options o ON o.question_id=q.id WHERE q.ext_id='q-ch01-001' AND o.is_correct=1").fetchone()
     resp = client.post(
-        "/quiz/api/submit", json={"question_id": 1, "option": "C"}
+        "/quiz/api/submit", json={"question_id": qid, "option": correct}
     )
     assert resp.status_code == 200
     d = resp.get_json()
     assert d["correct"] is True
-    assert d["correct_option"] == "C"
+    assert d["correct_option"] == correct
     assert d["explanation"]
-    assert d["knowledge_point"]["code"] == "kp01-01"
+    assert d['knowledge_links']
 
 
 # A6：提交错误答案 → 200，correct=false，correct_option 为正确答案
-def test_a6_submit_wrong(client):
+def test_a6_submit_wrong(client, app):
+    with sqlite3.connect(app.config['DATABASE']) as db:
+        qid, correct = db.execute("SELECT q.id,o.label FROM questions q JOIN options o ON o.question_id=q.id WHERE q.ext_id='q-ch01-001' AND o.is_correct=1").fetchone()
+    wrong = 'A' if correct != 'A' else 'B'
     resp = client.post(
-        "/quiz/api/submit", json={"question_id": 1, "option": "A"}
+        "/quiz/api/submit", json={"question_id": qid, "option": wrong}
     )
     assert resp.status_code == 200
     d = resp.get_json()
     assert d["correct"] is False
-    assert d["correct_option"] == "C"
+    assert d["correct_option"] == correct
 
 
 # A7：空提交五种情形 → 400 empty_answer

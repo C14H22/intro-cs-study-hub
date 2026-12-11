@@ -27,11 +27,17 @@ async function start(kind = 'single', search = null) {
     calls.push({ endpoint, body });
     if (endpoint === '/quiz/api/submit' && failNext) { failNext = false; throw new TypeError('offline'); }
     let data;
-    if (new URL(endpoint, 'http://localhost').pathname === '/quiz/api/chapters') data = {
-      knowledge_title: new URL(endpoint, 'http://localhost').searchParams.has('knowledge_id') ? '网络与协议分层' : null,
-      chapters: [{ code: 'ch01', title: '数据表示与存储', question_count: 8, type_counts: Object.fromEntries(kinds.map((k) => [k, 2])) }],
-      types: kinds.map((k) => ({ code: k, title: k, question_count: 2 })),
-    };
+    if (new URL(endpoint, 'http://localhost').pathname === '/quiz/api/chapters') {
+      const params=new URL(endpoint,'http://localhost').searchParams;
+      let available=[
+        {code:'ch01',title:'数据表示与存储',question_count:8,type_counts:Object.fromEntries(kinds.map(k=>[k,2]))},
+        {code:'ch02',title:'数据操作',question_count:12,type_counts:Object.fromEntries(kinds.map(k=>[k,3]))},
+      ];
+      if(params.has('chapter_id')) available=available.filter(c=>c.code===params.get('chapter_id'));
+      if(params.has('knowledge_id')) available=available.filter(c=>c.code==='ch01');
+      data={knowledge_title:params.has('knowledge_id')?'网络与协议分层':null,chapters:available,
+        types:kinds.map(k=>({code:k,title:k,question_count:available.reduce((n,c)=>n+c.type_counts[k],0)}))};
+    }
     else if (endpoint.includes('/questions')) {
       const type = new URL(endpoint).searchParams.get('type');
       const questionTypes = type ? [type, type] : kinds.flatMap((k) => [k, k]);
@@ -141,7 +147,7 @@ test('knowledge entry loads all eight questions across four types instead of def
   doc.querySelector('[data-quiz-back]').click();
   const all = doc.querySelector('#quiz-types button[data-type=all]');
   assert.equal(all.getAttribute('aria-pressed'), 'true');
-  assert.match(doc.querySelector('#quiz-bank-count').textContent, /本知识点共 8 题/);
+  assert.match(doc.querySelector('#quiz-bank-count').textContent, /8 道题/);
   assert.match(doc.querySelector('#quiz-chapter-list').textContent, /8 道/);
   doc.querySelector('#quiz-types button[data-type=essay]').click();
   assert.match(doc.querySelector('#quiz-chapter-list').textContent, /2 道/);
@@ -162,5 +168,29 @@ test('explicit type remains honored for a knowledge entry; clearing the filter r
   const reload = ui.calls.filter((c) => new URL(c.endpoint, 'http://localhost').pathname === '/quiz/api/chapters').at(-1);
   assert.equal(new URL(reload.endpoint).searchParams.has('knowledge_id'), false);
   assert.equal(ui.doc.querySelector('#quiz-filter').hidden, true);
+  ui.dom.window.close();
+});
+
+test('chapter entry shows that chapter counts instead of whole-bank totals',async()=>{
+  const ui=await start('all');const {doc}=ui;
+  const summary=ui.calls.find(c=>new URL(c.endpoint,'http://localhost').pathname==='/quiz/api/chapters');
+  assert.equal(new URL(summary.endpoint).searchParams.get('chapter_id'),'ch01');
+  assert.equal(doc.querySelector('[data-type=all] span').textContent,'8 题');
+  for(const type of ['single','short_answer','matching','essay']) assert.equal(doc.querySelector(`[data-type=${type}] span`).textContent,'2 题');
+  doc.querySelector('[data-type=essay]').click();await tick();await tick();
+  assert.equal(doc.querySelector('[data-type=all] span').textContent,'8 题');
+  assert.equal(doc.querySelectorAll('#quiz-numbers button').length,2);
+  ui.dom.window.close();
+});
+
+test('choosing a chapter from the full bank narrows counts and returning restores them',async()=>{
+  const ui=await start('single','type=single');const {doc}=ui;
+  assert.equal(doc.querySelector('[data-type=all] span').textContent,'20 题');
+  assert.equal(doc.querySelectorAll('#quiz-chapter-list button').length,2);
+  doc.querySelector('#quiz-chapter-list button').click();await tick();await tick();
+  assert.equal(doc.querySelector('[data-type=all] span').textContent,'8 题');
+  assert.equal(doc.querySelector('[data-type=single] span').textContent,'2 题');
+  doc.querySelector('[data-quiz-back]').click();
+  assert.equal(doc.querySelector('[data-type=all] span').textContent,'20 题');
   ui.dom.window.close();
 });

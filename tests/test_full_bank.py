@@ -111,9 +111,9 @@ def test_import_preserves_ids_and_submission_history(tmp_path):
     db = init_db.connect(tmp_path / "existing.db")
     init_db.init_schema(db)
     docs = init_db.load_all_files()
-    original = next(doc for doc in docs.values() if doc["chapter"]["code"] == "demo")
-    init_db.import_file(db, "demo", original, set(), {})
-    qid = db.execute("SELECT id FROM questions WHERE ext_id='ch01-q001'").fetchone()[0]
+    original = next(doc for doc in docs.values() if doc["chapter"]["code"] == "ch01")
+    init_db.import_file(db, "ch01", original, set(), {})
+    qid = db.execute("SELECT id FROM questions WHERE ext_id='q-ch01-001'").fetchone()[0]
     db.execute("INSERT INTO submissions VALUES(900,?,?,1,'2026-12-01')", (qid, "C"))
     db.commit()
     for _ in range(2):
@@ -122,8 +122,8 @@ def test_import_preserves_ids_and_submission_history(tmp_path):
         for name, doc in docs.items():
             init_db.import_file(db, name, doc, prior, points)
         db.commit()
-        assert db.execute("SELECT COUNT(*) FROM questions").fetchone()[0] == 835
-        assert db.execute("SELECT id FROM questions WHERE ext_id='ch01-q001'").fetchone()[0] == qid
+        assert db.execute("SELECT COUNT(*) FROM questions").fetchone()[0] == 832
+        assert db.execute("SELECT id FROM questions WHERE ext_id='q-ch01-001'").fetchone()[0] == qid
         assert db.execute("SELECT question_id,answer,correct FROM submissions WHERE id=900").fetchone() == (qid, "C", 1)
         assert db.execute("PRAGMA foreign_key_check").fetchall() == []
     db.close()

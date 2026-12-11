@@ -1,6 +1,6 @@
 from flask import Flask, render_template, redirect, url_for
 from quiz import quiz_bp
-from learning import learning
+from learning import learning, navigation_context
 
 app = Flask(__name__)
 
@@ -9,6 +9,8 @@ app.register_blueprint(quiz_bp)
 
 # 章节知识点与课件模块
 app.register_blueprint(learning)
+
+app.context_processor(navigation_context)
 
 
 @app.get("/")

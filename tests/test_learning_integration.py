@@ -43,7 +43,10 @@ def test_pdf_missing_and_available(tmp_path, monkeypatch):
     assert response.status_code == 200
     assert response.mimetype == "application/pdf"
     assert response.data.startswith(b"%PDF")
-    assert "#page=52" in client.get("/chapters/ch01").get_data(as_text=True)
+    assert 'data-pdf-page="52"' in client.get("/chapters/ch01").get_data(as_text=True)
+    reader = client.get('/slides/ch01?knowledge_id=ch01-k04&page=52')
+    assert reader.status_code == 200
+    assert '/slides/ch01/pdf#page=52' in reader.get_data(as_text=True)
 
 
 def test_all_reviewed_items_can_be_graded(client, app):
@@ -66,7 +69,8 @@ def test_all_reviewed_items_can_be_graded(client, app):
             )
             assert response.status_code == 200
             assert response.json["correct"] is True
-    for code, count in (("ch01", 78), ("ch02", 72), ("ch03", 63), ("tb12", 67), ("demo", 3)):
+    for code, count in (("ch01", 78), ("ch02", 72), ("ch03", 63), ("tb12", 67)):
         response = client.get(f"/quiz/api/chapters/{code}/questions")
         assert len(response.json["questions"]) == count
         assert "is_correct" not in response.get_data(as_text=True)
+    assert client.get('/quiz/api/chapters/demo/questions').status_code == 404

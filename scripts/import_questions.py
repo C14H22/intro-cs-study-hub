@@ -27,6 +27,7 @@ def import_bank(db_path, documents, backup=True):
         init_db.init_schema(conn)
         existing = {row[0] for row in conn.execute("SELECT ext_id FROM questions")}
         with conn:
+            init_db.remove_demo_questions(conn)
             point_map = {}
             for path, document in documents.items():
                 init_db.import_file(conn, path, document, existing, point_map)
@@ -52,7 +53,7 @@ def main():
         return 1
     if args.dry_run:
         count = sum(len(doc.get("questions", [])) for doc in documents.values())
-        print(f"校验通过，计划导入 {count} 题（含 3 道旧版演示题），未写数据库。")
+        print(f"校验通过，计划导入 {count} 道正式题，未写数据库。")
         return 0
     if args.self_test:
         with tempfile.TemporaryDirectory() as directory:

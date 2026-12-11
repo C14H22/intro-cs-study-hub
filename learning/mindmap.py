@@ -1,12 +1,7 @@
-"""Deterministic SVG layout. Nodes link to explanations, never directly to quizzes."""
-import re
-import unicodedata
-
-
-# Each point keeps its existing anchor; groups only change the visual hierarchy.
+"""Two-level chapter groups; knowledge-point IDs remain in the content."""
 GROUPS = {
     "ch00": [("算法与实现", [1]), ("抽象与系统", [2]), ("计算与社会", [3])],
-    "ch01": [("位与主存", [1]), ("数值表示", [3, 4, 5]), ("逻辑与检错", [2, 7]), ("编码与压缩", [6])],
+    "ch01": [("位与主存", [1]), ("逻辑验错", [2, 7]), ("数值表示", [3, 4, 5]), ("编码与压缩", [6])],
     "ch02": [("机器组成", [1, 3]), ("指令与运算", [2, 4]), ("程序控制", [5]), ("处理效率", [6])],
     "ch03": [("系统基础", [1, 5]), ("进程协作", [2, 3]), ("存储管理", [4]), ("系统安全", [6])],
     "ch04": [("网络基础", [1, 4]), ("寻址与传输", [2, 3]), ("网络应用", [5]), ("安全与密码", [6])],
@@ -21,76 +16,16 @@ GROUPS = {
     "tb12": [("计算模型", [1, 2]), ("判定与复杂度", [3, 4]), ("问题分类", [5]), ("公钥密码", [6])],
 }
 
-
-def text_lines(text, limit=17):
-    """Wrap Chinese characters and whole Latin words inside a fixed SVG text area."""
-    lines, current, width = [], "", 0
-    for token in re.findall(r"（[^）]*）|[A-Za-z0-9’'−-]+|.", text):
-        size = sum(2 if unicodedata.east_asian_width(c) in "WF" else 1 for c in token)
-        if current and width + size > limit:
-            lines.append(current.strip())
-            current, width = "", 0
-        current += token
-        width += size
-    if current:
-        lines.append(current.strip())
-    return lines
-
-
 def build_mindmap(chapter):
-    points = {p["id"]: p for p in chapter["points"]}
-    definitions = GROUPS.get(chapter["id"], [("知识结构", list(range(1, len(points) + 1)))])
+    points = {p['id']: p for p in chapter['points']}
+    definitions = GROUPS.get(chapter['id'], [('知识结构', list(range(1, len(points) + 1)))])
     groups, represented = [], set()
-    for title, indices in definitions:
-        leaves = []
-        for index in indices:
-            ident = f'{chapter["id"]}-k{index:02}'
-            if ident not in points:
-                continue
-            labels = [points[ident]["title"]]
-            if chapter["id"] == "ch01" and index == 1:
-                labels = ["位（Bit）", "字节（Byte）", "主存（Main memory）"]
-            elif chapter["id"] == "ch01" and index == 6:
-                labels = ["信息编码（Encoding）", "数据压缩（Compression）"]
-            leaves.extend({"id": ident, "title": points[ident]["title"], "lines": text_lines(label)} for label in labels)
-            represented.add(ident)
-        if leaves:
-            groups.append({"title": title, "leaves": leaves})
-    # A future topic must remain visible even before its visual grouping is curated.
-    missing = [p for p in chapter["points"] if p["id"] not in represented]
+    for index, (title, numbers) in enumerate(definitions):
+        ids = [f"{chapter['id']}-k{n:02}" for n in numbers if f"{chapter['id']}-k{n:02}" in points]
+        if ids:
+            groups.append({'key': f'group-{chapter["id"]}-{index}', 'title': title, 'point_ids': ids})
+            represented.update(ids)
+    missing = [p for p in points if p not in represented]
     if missing:
-        if not groups:
-            groups.append({"title": "知识结构", "leaves": []})
-        groups[-1]["leaves"].extend({"id": p["id"], "title": p["title"], "lines": text_lines(p["title"])} for p in missing)
-    max_leaves = max((len(g["leaves"]) for g in groups), default=1)
-    height = max(720, max_leaves * 172 + 200)
-    center = height / 2
-    for i, group in enumerate(groups):
-        if len(groups) == 3:
-            side, y = [("left", center), ("right", center - 170), ("right", center + 170)][i]
-        elif len(groups) == 2:
-            side, y = ("left" if i == 0 else "right"), center
-        else:
-            side = "left" if i % 2 == 0 else "right"
-            y = center + (-170 if i < 2 else 170)
-        left = side == "left"
-        root_x, root_y = (595 if left else 845), center + (-30 if y < center else 55 if y > center else 15)
-        label_width = len(group["title"]) * 26
-        line_start, line_end = (500 - label_width, 500) if left else (940, 940 + label_width)
-        end_x, dot_x, leaf_dot = (510, line_start - 15, 210) if left else (930, line_end + 15, 1230)
-        direction = -1 if left else 1
-        control_y = root_y + (y - root_y) * .25
-        group.update(key=f"map-group-{i}", side=side, y=y, dot_x=dot_x,
-                     label_x=500 if left else 940, anchor="end" if left else "start",
-                     line_start=line_start, line_end=line_end, hit_x=line_start - 20,
-                     hit_width=label_width + 40,
-                     path=f"M {root_x} {root_y} C {root_x + direction * 45} {control_y}, {end_x - direction * 35} {y}, {end_x} {y}")
-        for j, leaf in enumerate(group["leaves"]):
-            leaf_y = y + (j - (len(group["leaves"]) - 1) / 2) * 88
-            leaf.update(x=192 if left else 1248, y=leaf_y, dot_x=leaf_dot,
-                        text_y=leaf_y - (len(leaf["lines"]) - 1) * 14 + 7,
-                        anchor="end" if left else "start",
-                        path=f"M {dot_x} {y} C {(dot_x + leaf_dot)/2} {y}, {(dot_x + leaf_dot)/2} {leaf_y}, {leaf_dot} {leaf_y}")
-    number = chapter["id"][2:] if chapter["id"].startswith("ch") else "补充"
-    return {"width": 1440, "height": height, "center": center, "number": number,
-            "title_lines": text_lines(chapter["title"], 18), "groups": groups}
+        groups.append({'key': f'group-{chapter["id"]}-other', 'title': '其他知识', 'point_ids': missing})
+    return {'title': chapter['title'], 'groups': groups}

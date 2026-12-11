@@ -34,7 +34,7 @@ def asset_urls(paths):
 
 @quiz_bp.get("/api/health")
 def health():
-    return jsonify({"ok": True, "questions": get_db().execute("SELECT COUNT(*) FROM questions").fetchone()[0]})
+    return jsonify({"ok": True, "questions": get_db().execute("SELECT COUNT(*) FROM questions q JOIN chapters c ON c.id=q.chapter_id WHERE c.code!='demo'").fetchone()[0]})
 
 
 @quiz_bp.get("/api/chapters")
@@ -43,9 +43,16 @@ def list_chapters():
     point = request.args.get("knowledge_id")
     if point and point not in POINTS:
         return error_response("invalid_knowledge", "知识点不存在", 400)
+    chapter_code = request.args.get('chapter_id')
+    if chapter_code and chapter_code not in CHAPTERS and not db.execute('SELECT 1 FROM chapters WHERE code=?', (chapter_code,)).fetchone():
+        return error_response('invalid_chapter', '章节不存在', 400)
+    if chapter_code and point and POINTS[point][0] != chapter_code:
+        return error_response('invalid_knowledge', '本章不存在该知识点', 400)
     chapters = []
     totals = {kind: 0 for kind in TYPES}
-    for c in db.execute("SELECT id,code,title FROM chapters ORDER BY order_no,id").fetchall():
+    for c in db.execute("SELECT id,code,title FROM chapters WHERE code!='demo' ORDER BY order_no,id").fetchall():
+        if chapter_code and c['code'] != chapter_code:
+            continue
         if point and POINTS[point][0] != c["code"]:
             continue
         counts = {kind: 0 for kind in TYPES}
@@ -71,6 +78,8 @@ def list_chapters():
 @quiz_bp.get("/api/chapters/<code>/questions")
 def chapter_questions(code):
     db = get_db()
+    if code == 'demo':
+        return error_response('invalid_chapter', '章节不存在', 404)
     chapter = db.execute("SELECT id,code,title FROM chapters WHERE code=?", (code,)).fetchone()
     if chapter is None:
         return error_response("invalid_chapter", f"章节不存在: {code}", 404)
