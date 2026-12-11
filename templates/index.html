@@ -1,35 +1,25 @@
 {% extends "base.html" %}
 
 {% block title %}首页 · 计算机科学导论学习站{% endblock %}
-{% block main_class %}home-content{% endblock %}
 
-{% block content %}
-  <h1>计算机科学导论</h1>
-  <p class="course-name" lang="en">Introduction to Computer Science</p>
-
-  <nav class="learning-entries" aria-label="选择学习功能">
-    <a class="entry-link" href="{{ url_for('chapters') }}"
-       data-detail-title="知识点学习"
-       data-detail-text="按章节梳理概念，结合例子理解重点。">
-      <span>知识点学习</span>
-      <span class="entry-arrow" aria-hidden="true">↗</span>
-    </a>
-    <a class="entry-link" href="{{ url_for('slides') }}"
-       data-detail-title="课程课件"
-       data-detail-text="查找课堂 PPT、课程大纲与复习资料。">
-      <span>课程课件</span>
-      <span class="entry-arrow" aria-hidden="true">↗</span>
-    </a>
-    <a class="entry-link" href="{{ url_for('quiz') }}"
-       data-detail-title="题库刷题"
-       data-detail-text="选择章节完成练习，提交后查看答案与解析。">
-      <span>题库刷题</span>
-      <span class="entry-arrow" aria-hidden="true">↗</span>
-    </a>
-  </nav>
-
-  <p class="entry-detail" aria-live="polite" aria-atomic="true">
-    <span class="entry-detail-title">知识点、课件与练习</span>
-    <span class="entry-detail-text">选择一个入口，开始学习。</span>
-  </p>
+{% block site_layout %}
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/home.css') }}">
+  <script src="{{ url_for('static', filename='js/home.js') }}" defer></script>
+  <div class="home-page">
+    <header class="jelly-header">
+      <a href="{{ url_for('home') }}" aria-label="CS Study 首页">CS Study<span>.</span></a>
+      {% if not session.get('account_name') %}
+        <a class="button compact jelly-login" href="{{ url_for('account.login') }}">登录</a>
+      {% endif %}
+    </header>
+    <main class="jelly-hero" id="main-content" aria-labelledby="home-course-title">
+      <canvas class="jelly-water" width="240" height="120" aria-hidden="true"></canvas>
+      <div class="jelly-copy">
+        <h1 class="jelly-title" id="home-course-title" lang="en"><span>Introduction to</span> <span>Computer Science</span></h1>
+        <p class="jelly-chinese">计算机科学导论</p>
+        <p class="jelly-description">按章节复习知识点、查阅课件、完成练习。</p>
+        <a class="button primary jelly-start" href="{{ url_for('study_index') }}">开始学习<span aria-hidden="true">→</span></a>
+      </div>
+    </main>
+  </div>
 {% endblock %}

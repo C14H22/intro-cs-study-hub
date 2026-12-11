@@ -4,11 +4,14 @@
   const find = (id) => document.getElementById("quiz-" + id);
   const params = new URLSearchParams(location.search);
   const names = { all: "全部题型", single: "单项选择", short_answer: "填空／简答", matching: "术语配对", essay: "综合应用" };
-  const descriptions = { all: "完整练习本章或知识点的所有题型", single: "辨析概念，选择一个答案", short_answer: "写下思路，对照参考答案", matching: "从术语中找到对应的概念", essay: "读图、推演与综合理解" };
   let point = params.get("knowledge_id") || "";
-  let kind = names[params.get("type")] ? params.get("type") : point ? "all" : "single";
+  const explicitType = Object.hasOwn(names, params.get("type"));
+  const startsInPractice = explicitType || Boolean(point);
+  const keepTypeAcrossChapters = explicitType && !params.has("chapter_id") && !point;
+  let kind = explicitType ? params.get("type") : "all";
   let pointChapter = params.get("chapter_id") || "";
   let knowledgeTitle = "";
+  let chapterSearch = "";
   let chapters = [], questions = [], answers = [], results = [];
   let current = 0, busy = false, locked = false, activeTitle = "", activeChapter = null;
 
@@ -40,8 +43,33 @@
     } finally { clearTimeout(timer); }
   }
   function show(panel, focus = true) {
-    for (const name of ["chapters", "practice", "results"]) find(name).hidden = name !== panel;
-    if (focus) find(panel + "-title").focus();
+    page.dataset.quizView = panel;
+    for (const name of ["chapters", "setup", "practice", "results"]) find(name).hidden = name !== panel;
+    const typeSlot = panel === "setup" ? find("setup-types") : find("practice-types");
+    typeSlot.append(find("types"));
+    const titles = {
+      chapters: "选择要练习的章节",
+      setup: activeTitle,
+      practice: find("practice-title").textContent,
+      results: "练习结果",
+    };
+    find("page-title").textContent = titles[panel];
+    find("page-context").textContent = panel === "chapters" || panel === "setup" ? "题库刷题" : "题库刷题 · " + activeTitle;
+    if (focus) find(panel === "chapters" ? "page-title" : panel + "-title").focus();
+  }
+  function renderTypeBreakdown() {
+    const counts = new Map();
+    for (const { qtype } of questions) counts.set(qtype, (counts.get(qtype) || 0) + 1);
+    const details = find("type-breakdown");
+    details.hidden = kind !== "all" || counts.size < 2;
+    details.replaceChildren();
+    if (details.hidden) return;
+    for (const [type, name] of Object.entries(names)) {
+      if (!counts.has(type)) continue;
+      const row = element("div");
+      row.append(element("dt", name), element("dd", counts.get(type) + " 题"));
+      details.append(row);
+    }
   }
   function answered(value) { return typeof value === "string" && value.trim().length > 0; }
   function updateProgress() {
@@ -181,55 +209,80 @@
     const scopeCode = activeChapter?.code || pointChapter;
     const scope = scopeCode ? chapters.filter(c => c.code === scopeCode) : chapters;
     const total = scope.reduce((n, c) => n + c.question_count, 0);
-    find('bank-count').textContent = total + ' 道题';
-    const typeCounts = Object.keys(names).map(code => ({
-      code, title: names[code],
-      question_count: code === 'all' ? total : scope.reduce((n, c) => n + (c.type_counts[code] || 0), 0),
-    }));
-    find('types').replaceChildren(...typeCounts.map(t => {
-      const node = button('', () => {
-        if (busy || kind === t.code) return;
-        if (!find('practice').hidden && answers.some(answered) && !results.every(Boolean) && !window.confirm('切换题型会开始一组新练习，继续吗？')) return;
-        kind = t.code;
-        const requested = activeChapter || chapters.find(c => c.code === pointChapter);
-        renderChapters();
-        if (requested && countFor(requested)) openChapter(requested); else show('chapters');
-      }, 'quiz-type');
-      node.dataset.type = t.code;
-      node.setAttribute('aria-pressed', String(t.code === kind));
-      node.append(element('strong', t.title), element('span', t.question_count + ' 题'));
+    find("bank-count").textContent = total + " 道题";
+    find("types").replaceChildren(...Object.entries(names).map(([type, title]) => {
+      const count = type === "all" ? total : scope.reduce((n, c) => n + (c.type_counts[type] || 0), 0);
+      const node = button("", () => {
+        if (busy || kind === type) return;
+        if (!find("practice").hidden && answers.some(answered) && !results.every(Boolean) &&
+            !window.confirm("切换题型会开始一组新练习，继续吗？")) return;
+        if (!find("practice").hidden) {
+          openChapter(activeChapter, type);
+          return;
+        }
+        kind = type;
+        for (const option of find("types").children) {
+          option.setAttribute("aria-pressed", String(option.dataset.type === kind));
+        }
+      }, "quiz-type");
+      node.dataset.type = type;
+      node.disabled = count === 0;
+      node.setAttribute("aria-pressed", String(type === kind));
+      node.append(element("strong", title), element("span", count + " 题"));
       return node;
     }));
   }
+
   function renderChapters() {
     renderTypes();
     find("filter").hidden = !point && !pointChapter;
-    find("filter-text").textContent = point ? (knowledgeTitle || point) : chapters.find(c => c.code === pointChapter)?.title || '';
-    [...find("types").children].forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.type === kind)));
-    const selected = chapters.filter((c) => countFor(c) > 0 && (!pointChapter || c.code === pointChapter));
-    find("chapters-title").textContent = names[kind] + " · 选择章节";
-    find("chapter-list").replaceChildren(...selected.map((c) => {
-      const node = button("", () => openChapter(c), "quiz-chapter");
-      node.append(element("span", c.code === "tb12" ? "补充专题" : "第 " + Number(c.code.slice(2)) + " 章", "quiz-eyebrow"),
-        element("span", c.title, "quiz-chapter-title"),
-        element("span", countFor(c) + " 道 · " + names[kind] + (point ? " · 按知识点筛选" : ""), "quiz-chapter-meta"),
-        element("span", "开始练习", "quiz-chapter-action"));
-      return node;
+    find("filter-text").textContent = point ? (knowledgeTitle || point) : chapters.find(c => c.code === pointChapter)?.title || "";
+    const selected = chapters.filter(c => countFor(c) > 0 && c.title.toLowerCase().includes(chapterSearch));
+    find("chapter-list").replaceChildren(...selected.map(c => {
+      const card = element("article", "", "chapter-card panel");
+      const content = element("div", "", "chapter-card-content");
+      const action = button(keepTypeAcrossChapters ? "开始练习" : "选择题型", () => {
+        if (keepTypeAcrossChapters) openChapter(c);
+        else chooseType(c);
+      }, "button primary");
+      content.append(
+        element("p", c.code === "tb12" ? "补充专题" : "第 " + c.code.slice(2) + " 章", "eyebrow"),
+        element("h2", c.title),
+        element("p", countFor(c) + " 道题", "chapter-meta"),
+        action,
+      );
+      card.append(content);
+      return card;
     }));
-    find("empty").textContent = selected.length ? '' : "此范围暂无这类题目，请切换题型。";
+    find("empty").textContent = selected.length ? "" :
+      chapterSearch ? "没有匹配的练习章节。" : "此范围暂无题目，请选择其他章节。";
   }
-  async function openChapter(chapter) {
+
+  function chooseType(chapter) {
+    activeChapter = chapter;
+    activeTitle = chapter.title;
+    kind = "all";
+    find("setup-status").textContent = "";
+    renderTypes();
+    document.dispatchEvent(new CustomEvent("study:scope", { detail: { chapter: chapter.code, point: "" } }));
+    show("setup");
+  }
+  async function openChapter(chapter, requestedType = kind) {
     if (busy) return;
     busy = true;
-    find("chapters").setAttribute("aria-busy", "true");
-    find("empty").textContent = "正在加载题目…";
+    const source = !find("setup").hidden ? find("setup") : !find("practice").hidden ? find("practice") : find("chapters");
+    const status = source === find("setup") ? find("setup-status") : source === find("practice") ? find("error") : find("empty");
+    source.setAttribute("aria-busy", "true");
+    find("start").disabled = true;
+    status.textContent = "正在加载题目…";
     try {
       const url = new URL(page.dataset.chaptersUrl + "/" + encodeURIComponent(chapter.code) + "/questions", location.origin);
-      if (kind !== "all") url.searchParams.set("type", kind);
+      if (requestedType !== "all") url.searchParams.set("type", requestedType);
       if (point) url.searchParams.set("knowledge_id", point);
       const data = await request(url);
       if (!Array.isArray(data.questions)) throw new Error("题目格式异常。");
-      if (!data.questions.length) { find("empty").textContent = "此知识点暂无这类题，请切换题型或查看全部知识点。"; return; }
+      if (!data.questions.length) { status.textContent = "该范围暂无这类题，请选择其他题型。"; return; }
+      kind = requestedType;
       questions = data.questions;
       answers = questions.map(() => null);
       results = questions.map(() => null);
@@ -245,6 +298,7 @@
       document.dispatchEvent(new CustomEvent('study:scope', { detail: { chapter: chapter.code, point } }));
       find("practice-title").textContent = data.knowledge_title || chapter.title;
       find("practice-kind").textContent = names[kind] + " · " + chapter.title;
+      renderTypeBreakdown();
       find("numbers").replaceChildren(...questions.map((_, index) => button(index + 1, () => { if (!busy) openQuestion(index); })));
       find("empty").textContent = "";
       find("error").textContent = "";
@@ -252,8 +306,12 @@
       busy = false;
       openQuestion(0, false);
       show("practice");
-    } catch (error) { find("empty").textContent = error.message; }
-    finally { busy = false; find("chapters").removeAttribute("aria-busy"); }
+    } catch (error) { status.textContent = error.message; }
+    finally {
+      busy = false;
+      find("start").disabled = false;
+      source.removeAttribute("aria-busy");
+    }
   }
   async function loadChapters() {
     if (busy) return;
@@ -270,8 +328,12 @@
     } catch (error) { find("empty").textContent = error.message; find("reload").hidden = false; }
     finally { busy = false; }
     const requested = chapters.find((c) => c.code === pointChapter);
-    if (requested) await openChapter(requested);
-    else if (pointChapter) find("empty").textContent = "这个章节尚无对应题目，请选择其他章节。";
+    if (requested && countFor(requested) > 0) {
+      if (startsInPractice) await openChapter(requested);
+      else chooseType(requested);
+    } else if (pointChapter) {
+      find("empty").textContent = "这个章节尚无对应题目，请选择其他章节。";
+    }
   }
   function showResults() {
     const auto = results.filter((r) => r.grading_mode === "automatic");
@@ -373,16 +435,40 @@
   find("options").addEventListener("input", capture);
   find("options").addEventListener("change", capture);
   find("check").addEventListener("click", checkCurrent);
-  document.querySelectorAll(".quiz-page [data-quiz-back]").forEach((b) => b.addEventListener("click", () => {
+  function returnToChapters() {
     if (busy) return;
-    if (!find("practice").hidden && answers.some(answered) && !window.confirm("返回将结束本次练习，确定继续吗？")) return;
+    if (!find("practice").hidden && answers.some(answered) &&
+        !window.confirm("返回将结束本次练习，确定继续吗？")) return;
+    const reload = Boolean(point || pointChapter);
+    point = "";
+    pointChapter = "";
+    chapterSearch = "";
+    find("chapter-search").value = "";
     activeChapter = null;
-    show("chapters"); renderChapters();
-  }));
-  find("clear-filter").addEventListener("click", () => { point = ""; pointChapter = ""; activeChapter = null; history.replaceState(null, "", "/quiz"); loadChapters(); });
+    if (!keepTypeAcrossChapters) kind = "all";
+    history.replaceState(null, "", keepTypeAcrossChapters ? "/quiz?type=" + kind : "/quiz");
+    document.dispatchEvent(new CustomEvent("study:scope", { detail: { chapter: "", point: "" } }));
+    show("chapters");
+    if (reload) chapters = [];
+    renderChapters();
+    if (reload) {
+      find("empty").textContent = "正在加载章节…";
+      loadChapters();
+    }
+  }
+  find("start").addEventListener("click", () => openChapter(activeChapter));
+  document.querySelectorAll(".quiz-page [data-quiz-back]").forEach(button => {
+    button.addEventListener("click", returnToChapters);
+  });
+  find("clear-filter").addEventListener("click", returnToChapters);
   find('sheet-toggle')?.addEventListener('click', () => {
     const collapsed = document.querySelector('.quiz-workspace').classList.toggle('quiz-sheet-hidden');
     find('sheet-toggle').setAttribute('aria-expanded', String(!collapsed));
+  });
+  find("search").addEventListener("submit", event => {
+    event.preventDefault();
+    chapterSearch = find("chapter-search").value.trim().toLowerCase();
+    if (!busy) renderChapters();
   });
   find("reload").addEventListener("click", loadChapters);
   loadChapters();

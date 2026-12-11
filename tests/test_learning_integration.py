@@ -1,13 +1,12 @@
 """Integration checks for reviewed bank data and the shared learning template."""
 import sqlite3
 
-from app import app
 import learning
 import init_db
 
 
-def test_learning_pages_use_shared_navigation():
-    client = app.test_client()
+def test_learning_pages_use_shared_navigation(study_client):
+    client = study_client
     for path, active in (
         ("/chapters", "知识点学习"),
         ("/chapters/ch01", "知识点学习"),
@@ -16,7 +15,7 @@ def test_learning_pages_use_shared_navigation():
         response = client.get(path)
         assert response.status_code == 200
         html = response.get_data(as_text=True)
-        assert 'aria-label="CS Study 首页"' in html
+        assert 'aria-label="CS Study 学习首页"' in html
         assert 'aria-current="page">' + active in html
         assert "/static/css/mindmap.css" in html
     html = client.get("/chapters/ch01").get_data(as_text=True)
@@ -25,11 +24,16 @@ def test_learning_pages_use_shared_navigation():
     assert 'href="/chapters/ch01"' in client.get("/chapters?q=补码").get_data(as_text=True)
 
 
-def test_pdf_missing_and_available(tmp_path, monkeypatch):
+def test_pdf_missing_and_available(tmp_path, monkeypatch, study_client):
     monkeypatch.setattr(learning, "ROOT", tmp_path)
-    client = app.test_client()
+    client = study_client
     html = client.get("/slides").get_data(as_text=True)
     assert "课件待补充" in html
+    assert 'class="chapter-card panel"' in html
+    assert "slide-cover" not in html
+    matches = client.get("/slides", query_string={"q": "数据表示"}).get_data(as_text=True)
+    assert 'class="chapter-card panel" id="ch01"' in matches
+    assert 'class="chapter-card panel" id="ch00"' not in matches
     assert "/slides/ch01/pdf" not in html
     missing = client.get("/slides/ch01/pdf")
     assert missing.status_code == 404

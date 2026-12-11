@@ -10,30 +10,58 @@
 </head>
 <body>
   <a class="skip-link" href="#main-content">跳到内容</a>
+  {% block site_layout %}
   <div class="study-shell" data-module="{{ workspace_module|default('learn') }}" data-chapter="{{ nav_chapter_id|default('') }}" data-knowledge="{{ nav_knowledge_id|default('') }}">
     <aside class="study-sidebar" id="study-sidebar" aria-label="课程目录">
-      <div class="brand-row"><a class="site-brand" href="{{ url_for('home') }}" aria-label="CS Study 首页"><span class="brand-mark">cs.</span>CS Study</a><button type="button" class="icon-button sidebar-close" data-sidebar-toggle aria-label="收起侧栏" aria-expanded="true" aria-controls="study-sidebar">‹</button></div>
-      <a class="course-label" href="{{ url_for('chapters') }}">计算机科学导论</a><div class="sidebar-caption">课程目录</div>
-      <nav class="chapter-tree" aria-label="章节与知识点">
+      <div class="brand-row">
+        <a class="site-brand" href="{{ url_for('study_index') }}" aria-label="CS Study 学习首页">CS Study<span class="brand-period">.</span></a>
+        <button type="button" class="icon-button sidebar-close" data-sidebar-toggle aria-label="收起目录" aria-expanded="true" aria-controls="study-sidebar">‹</button>
+      </div>
+      <span class="course-label">计算机科学导论</span>
+      <div class="sidebar-caption">{{ '课件目录' if workspace_module == 'slides' else '练习章节' if workspace_module == 'quiz' else '课程目录' }}</div>
+      <nav class="chapter-tree" aria-label="章节目录">
         {% for c in navigation_catalog|default([]) %}
-        {% if c.id == 'tb12' %}<div class="sidebar-caption">补充题库</div>{% endif %}
-        <details data-nav-chapter="{{c.id}}"{% if c.id == nav_chapter_id %} open{% endif %}>
-          <summary><span class="tree-chevron" aria-hidden="true"></span><span class="chapter-number">{{c.id[2:] if c.id.startswith('ch') else '补充'}}</span><span>{{c.title}}</span></summary>
-          <div class="tree-children">
-            <a href="{{scope_link(workspace_module,c.id)}}" data-scope-chapter="{{c.id}}">{{'整章练习' if workspace_module == 'quiz' else '完整课件' if workspace_module == 'slides' else '本章导览'}}</a>
-            {% for group in c.navigation_groups %}
-            <details class="tree-group" data-nav-group="{{group.key}}"{% if c.id == nav_chapter_id and (nav_knowledge_id in group.point_ids or (not nav_knowledge_id and loop.first)) %} open{% endif %}>
-              <summary><span class="tree-chevron" aria-hidden="true"></span><span>{{group.title}}</span></summary>
-              <div class="tree-points">{% for p in group.points %}<a href="{{scope_link(workspace_module,c.id,p.id)}}" data-scope-point="{{p.id}}" data-scope-chapter="{{c.id}}">{{p.title}}</a>{% endfor %}</div>
+          {% if workspace_module == 'learn' %}
+            {% if c.id == 'tb12' %}<div class="sidebar-caption">补充题库</div>{% endif %}
+            <details data-nav-chapter="{{ c.id }}"{% if c.id == nav_chapter_id %} open{% endif %}>
+              <summary><span class="tree-chevron" aria-hidden="true"></span><span class="chapter-number">{{ c.id[2:] if c.id.startswith('ch') else '补充' }}</span><span>{{ c.title }}</span></summary>
+              <div class="tree-children">
+                <a href="{{ scope_link('learn', c.id) }}" data-scope-chapter="{{ c.id }}">本章导览</a>
+                {% for group in c.navigation_groups %}
+                  <details class="tree-group" data-nav-group="{{ group.key }}"{% if c.id == nav_chapter_id and (nav_knowledge_id in group.point_ids or (not nav_knowledge_id and loop.first)) %} open{% endif %}>
+                    <summary><span class="tree-chevron" aria-hidden="true"></span><span>{{ group.title }}</span></summary>
+                    <div class="tree-points">
+                      {% for p in group.points %}
+                        <a href="{{ scope_link('learn', c.id, p.id) }}" data-scope-point="{{ p.id }}" data-scope-chapter="{{ c.id }}">{{ p.title }}</a>
+                      {% endfor %}
+                    </div>
+                  </details>
+                {% endfor %}
+              </div>
             </details>
-            {% endfor %}
-          </div>
-        </details>{% endfor %}
+          {% elif (workspace_module == 'slides' and c.id in available_pdfs) or (workspace_module == 'quiz' and c.question_count) %}
+            <a class="chapter-nav-link" href="{{ scope_link(workspace_module, c.id) }}" data-scope-chapter="{{ c.id }}"{% if c.id == nav_chapter_id %} aria-current="location"{% endif %}>
+              <span class="chapter-number">{{ c.id[2:] if c.id.startswith('ch') else '补充' }}</span><span>{{ c.title }}</span>
+            </a>
+          {% endif %}
+        {% endfor %}
       </nav>
-      <div class="sidebar-footer"><a href="{{url_for('home')}}">返回首页</a><button type="button" data-theme-toggle aria-label="切换深浅色">深色外观</button></div>
+      <div class="sidebar-footer">
+        <a href="{{ url_for('study_index') }}">返回学习首页</a>
+        <button type="button" data-theme-toggle aria-label="切换深浅色">深色外观</button>
+      </div>
     </aside>
-    <div class="study-main"><header class="workspace-header"><button type="button" class="icon-button sidebar-open" data-sidebar-toggle aria-label="展开侧栏" aria-expanded="false" aria-controls="study-sidebar">☰</button><nav class="site-navigation" aria-label="学习功能导航">{% for module,label in [('learn','知识点学习'),('slides','课程课件'),('quiz','题库刷题')] %}<a href="{{scope_link(module,nav_chapter_id or none,nav_knowledge_id or none)}}" data-module-link="{{module}}"{% if workspace_module == module and request.endpoint != 'home' %} aria-current="page"{% endif %}>{{label}}</a>{% endfor %}</nav></header>
+    <div class="study-main">
+      <header class="workspace-header">
+        <button type="button" class="icon-button sidebar-open" data-sidebar-toggle aria-label="打开目录" aria-expanded="false" aria-controls="study-sidebar">目录</button>
+        <nav class="site-navigation" aria-label="学习功能导航">
+          {% for module,label in [('learn','知识点学习'),('slides','课程课件'),('quiz','题库刷题')] %}
+            <a href="{{ scope_link(module, nav_chapter_id or none, nav_knowledge_id or none) }}" data-module-link="{{ module }}" data-module-home="{{ scope_link(module) }}"{% if workspace_module == module %} aria-current="page"{% endif %}>{{ label }}</a>
+          {% endfor %}
+        </nav>
+      </header>
       <main id="main-content" class="{% block main_class %}module-content{% endblock %}">{% block content %}{% endblock %}</main>
     </div>
   </div>
+  {% endblock %}
 </body></html>

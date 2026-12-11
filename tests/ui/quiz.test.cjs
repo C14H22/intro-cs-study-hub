@@ -138,22 +138,27 @@ test('knowledge entry loads all eight questions across four types instead of def
   assert.equal(doc.querySelectorAll('#quiz-numbers button').length, 8);
   assert.match(doc.querySelector('#quiz-progress-text').textContent, /0 \/ 8/);
   assert.match(doc.querySelector('#quiz-practice-kind').textContent, /全部题型/);
+  assert.equal(doc.querySelector('#quiz-type-breakdown').hidden, false);
+  assert.deepEqual([...doc.querySelectorAll('#quiz-type-breakdown dd')].map(count => count.textContent), [
+    '2 题', '2 题', '2 题', '2 题',
+  ]);
   doc.querySelectorAll('#quiz-numbers button')[2].click();
   assert.ok(doc.querySelector('textarea'));
   doc.querySelectorAll('#quiz-numbers button')[4].click();
   assert.ok(doc.querySelector('select'));
   doc.querySelectorAll('#quiz-numbers button')[6].click();
   assert.ok(doc.querySelector('textarea'));
-  doc.querySelector('[data-quiz-back]').click();
-  const all = doc.querySelector('#quiz-types button[data-type=all]');
-  assert.equal(all.getAttribute('aria-pressed'), 'true');
-  assert.match(doc.querySelector('#quiz-bank-count').textContent, /8 道题/);
-  assert.match(doc.querySelector('#quiz-chapter-list').textContent, /8 道/);
-  doc.querySelector('#quiz-types button[data-type=essay]').click();
-  assert.match(doc.querySelector('#quiz-chapter-list').textContent, /2 道/);
+  doc.querySelector('#quiz-practice [data-quiz-back]').click();
+  await tick(); await tick();
+  assert.match(doc.querySelector('#quiz-bank-count').textContent, /20 道题/);
+  assert.equal(doc.querySelectorAll('#quiz-chapter-list button').length, 2);
   doc.querySelector('#quiz-chapter-list button').click();
+  assert.equal(doc.querySelector('#quiz-setup').hidden, false);
+  doc.querySelector('#quiz-types button[data-type=essay]').click();
+  doc.querySelector('#quiz-start').click();
   await tick(); await tick();
   assert.equal(new URL(ui.calls.at(-1).endpoint).searchParams.get('type'), 'essay');
+  assert.equal(doc.querySelector('#quiz-type-breakdown').hidden, true);
   assert.equal(doc.querySelectorAll('#quiz-numbers button').length, 2);
   ui.dom.window.close();
 });
@@ -162,8 +167,7 @@ test('explicit type remains honored for a knowledge entry; clearing the filter r
   const ui = await start('essay', 'chapter_id=ch01&knowledge_id=ch01-k02&type=essay');
   assert.equal(ui.doc.querySelectorAll('#quiz-numbers button').length, 2);
   assert.equal(new URL(ui.calls.at(-1).endpoint).searchParams.get('type'), 'essay');
-  ui.doc.querySelector('[data-quiz-back]').click();
-  ui.doc.querySelector('#quiz-clear-filter').click();
+  ui.doc.querySelector('#quiz-practice [data-quiz-back]').click();
   await tick(); await tick();
   const reload = ui.calls.filter((c) => new URL(c.endpoint, 'http://localhost').pathname === '/quiz/api/chapters').at(-1);
   assert.equal(new URL(reload.endpoint).searchParams.has('knowledge_id'), false);
@@ -190,7 +194,36 @@ test('choosing a chapter from the full bank narrows counts and returning restore
   doc.querySelector('#quiz-chapter-list button').click();await tick();await tick();
   assert.equal(doc.querySelector('[data-type=all] span').textContent,'8 题');
   assert.equal(doc.querySelector('[data-type=single] span').textContent,'2 题');
-  doc.querySelector('[data-quiz-back]').click();
+  doc.querySelector('#quiz-practice [data-quiz-back]').click();
   assert.equal(doc.querySelector('[data-type=all] span').textContent,'20 题');
   ui.dom.window.close();
+});
+
+
+test('default entry asks for chapter then question type; the sidebar skips chapter selection', async () => {
+  const bank = await start('all', '');
+  const { doc } = bank;
+  assert.equal(doc.querySelector('#quiz-chapters').hidden, false);
+  assert.equal(doc.querySelector('#quiz-setup').hidden, true);
+  assert.equal(bank.calls.some(call => call.endpoint.includes('/questions')), false);
+  doc.querySelector('#quiz-chapter-search').value = '数据表示';
+  doc.querySelector('#quiz-search').dispatchEvent(new bank.window.Event('submit', { cancelable: true }));
+  assert.equal(doc.querySelectorAll('#quiz-chapter-list .chapter-card').length, 1);
+  assert.equal(doc.querySelector('.chapter-card h2').textContent, '数据表示与存储');
+  doc.querySelector('#quiz-chapter-list button').click();
+  assert.equal(doc.querySelector('#quiz-setup').hidden, false);
+  assert.equal(doc.querySelector('[data-type=all]').getAttribute('aria-pressed'), 'true');
+  assert.equal(bank.calls.some(call => call.endpoint.includes('/questions')), false);
+  doc.querySelector('#quiz-start').click();
+  await tick(); await tick();
+  assert.equal(doc.querySelector('#quiz-practice').hidden, false);
+  assert.equal(doc.querySelectorAll('#quiz-numbers button').length, 8);
+  bank.window.close();
+
+  const sidebar = await start('all', 'chapter_id=ch02');
+  assert.equal(sidebar.doc.querySelector('#quiz-setup').hidden, false);
+  assert.equal(sidebar.doc.querySelector('#quiz-page-title').textContent, '数据操作');
+  assert.equal(sidebar.doc.querySelector('[data-type=all] span').textContent, '12 题');
+  assert.equal(sidebar.calls.some(call => call.endpoint.includes('/questions')), false);
+  sidebar.window.close();
 });

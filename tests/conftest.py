@@ -1,8 +1,4 @@
-"""pytest 公共固件：构造独立测试应用，使用临时 SQLite 库。
-
-不依赖成员 1 的 app.py（禁止 from app import app），
-自行 Flask(__name__) + register_blueprint，数据库落在 tmp_path 下。
-"""
+"""Fixtures for the isolated quiz API and signed-in learning pages."""
 import sys
 from pathlib import Path
 
@@ -49,3 +45,14 @@ def app(tmp_path):
 @pytest.fixture
 def client(app):
     return app.test_client()
+
+
+@pytest.fixture
+def study_client():
+    from app import app as website
+
+    client = website.test_client()
+    with client.session_transaction() as session:
+        session["account_name"] = "test-student"
+        session["account_csrf"] = "test-session-token"
+    return client

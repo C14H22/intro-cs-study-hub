@@ -47,10 +47,10 @@ def test_all_bank_questions_reachable_through_learning_filters(client, app):
         assert seen == expected
 
 
-def test_learning_counts_and_empty_chapters(app, monkeypatch):
+def test_learning_counts_and_empty_chapters(app, monkeypatch, study_client):
     from app import app as website
     monkeypatch.setitem(website.config, "DATABASE", app.config["DATABASE"])
-    client = website.test_client()
+    client = study_client
     with sqlite3.connect(app.config["DATABASE"]) as db:
         db.row_factory = sqlite3.Row
         rows = db.execute("SELECT q.ext_id,c.code AS chapter_code,d.metadata_json FROM questions q JOIN chapters c ON c.id=q.chapter_id LEFT JOIN question_details d ON d.question_id=q.id").fetchall()
@@ -112,12 +112,12 @@ def test_all_knowledge_summary_counts_match_actual_questions(client):
             assert count == sum(q['qtype'] == kind for q in questions)
 
 
-def test_group_only_maps_cover_all_topics_without_changing_anchors(app, monkeypatch):
+def test_group_only_maps_cover_all_topics_without_changing_anchors(app, monkeypatch, study_client):
     import re
     from app import app as website
     from learning.mindmap import build_mindmap
     monkeypatch.setitem(website.config, 'DATABASE', app.config['DATABASE'])
-    client = website.test_client()
+    client = study_client
     for code, chapter in CHAPTERS.items():
         response = client.get(f'/chapters/{code}')
         assert response.status_code == 200
