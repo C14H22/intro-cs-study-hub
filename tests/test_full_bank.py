@@ -114,7 +114,7 @@ def test_import_preserves_ids_and_submission_history(tmp_path):
     original = next(doc for doc in docs.values() if doc["chapter"]["code"] == "ch01")
     init_db.import_file(db, "ch01", original, set(), {})
     qid = db.execute("SELECT id FROM questions WHERE ext_id='q-ch01-001'").fetchone()[0]
-    db.execute("INSERT INTO submissions VALUES(900,?,?,1,'2026-12-01')", (qid, "C"))
+    db.execute("INSERT INTO submissions(id,question_id,answer,correct,created_at) VALUES(900,?,?,1,'2026-12-01')", (qid, "C"))
     db.commit()
     for _ in range(2):
         prior = {r[0] for r in db.execute("SELECT ext_id FROM questions")}

@@ -6,6 +6,8 @@
   display: grid;
   justify-items: end;
   gap: 9px;
+  width: max-content;
+  max-width: calc(100vw - 24px);
 }
 
 .tutor-toggle {
@@ -17,6 +19,9 @@
   border: 0;
   border-radius: 12px;
   background: transparent;
+  cursor: move;
+  touch-action: none;
+  user-select: none;
 }
 
 .tutor-bubble {
@@ -74,7 +79,12 @@
   gap: 8px;
   padding: 12px 15px;
   border-bottom: 1px solid var(--line);
+  cursor: move;
+  touch-action: none;
 }
+
+.tutor-header button { cursor: pointer; }
+.is-dragging .tutor-toggle { cursor: move; }
 
 .tutor-header > div { flex: 1; min-width: 0; }
 .tutor-header h2 { margin: 0; font-size: 1rem; }
@@ -124,3 +134,10 @@
 .tutor-form textarea { width: 100%; min-height: 48px; max-height: 110px; resize: vertical; }
 .tutor-form-footer { display: flex; align-items: center; justify-content: space-between; gap: 9px; }
 .tutor-form-footer span { color: var(--muted); font-size: .74rem; }
+
+/* The mascot is a prominent assistant entry, with its chat collapsed by default. */
+.study-tutor{inset-inline-end:max(22px,env(safe-area-inset-right));inset-block-end:max(18px,env(safe-area-inset-bottom))}
+.tutor-toggle{gap:10px;min-height:86px}.tutor-mascot{width:100px;filter:drop-shadow(0 8px 10px color-mix(in srgb,var(--blue) 18%,transparent))}
+.tutor-bubble{display:grid;gap:2px;padding:11px 15px;border:1px solid var(--brand-line);box-shadow:0 4px 15px color-mix(in srgb,var(--blue) 8%,transparent)}.tutor-bubble strong{font-size:1rem;font-weight:650}.tutor-bubble>span{font-size:.78rem;color:var(--muted)}
+.tutor-panel{width:min(420px,calc(100vw - 32px));max-height:min(600px,calc(100dvh - 150px))}.tutor-header h2{font-size:1.12rem}.tutor-transcript{font-size:.94rem;line-height:1.8}
+@media(max-width:600px){.study-tutor{inset-inline-end:12px;inset-block-end:max(12px,env(safe-area-inset-bottom))}.tutor-mascot{width:76px}.tutor-toggle{min-height:66px;gap:5px}.tutor-bubble{padding:8px 11px}.tutor-bubble strong{font-size:.88rem}.tutor-bubble>span{display:none}.tutor-panel{max-height:calc(100dvh - 115px);width:calc(100vw - 24px)}}

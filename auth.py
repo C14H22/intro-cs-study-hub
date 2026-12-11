@@ -18,7 +18,7 @@ DUMMY_HASH = generate_password_hash(secrets.token_urlsafe(32))
 def init_auth(app):
     instance = Path(app.instance_path)
     instance.mkdir(parents=True, exist_ok=True)
-    app.config["ACCOUNTS_DATABASE"] = instance / "accounts.sqlite3"
+    app.config.setdefault("ACCOUNTS_DATABASE", instance / "accounts.sqlite3")
     with closing(sqlite3.connect(app.config["ACCOUNTS_DATABASE"])) as db, db:
         db.executescript("""
             CREATE TABLE IF NOT EXISTS accounts (
@@ -37,6 +37,9 @@ def init_auth(app):
         if "nickname" not in columns:
             db.execute("ALTER TABLE accounts ADD COLUMN nickname TEXT NOT NULL DEFAULT ''")
 
+        if "role" not in columns:
+            db.execute("ALTER TABLE accounts ADD COLUMN role TEXT NOT NULL DEFAULT 'user'")
+
         secret_key = os.environ.get("CS_STUDY_SECRET_KEY")
         if not secret_key:
             db.execute(
@@ -53,6 +56,18 @@ def init_auth(app):
         SESSION_COOKIE_SECURE=os.environ.get("CS_STUDY_HTTPS") == "1",
     )
     app.register_blueprint(account)
+    import click
+
+    @app.cli.command("set-admin")
+    @click.argument("username")
+    def set_admin(username):
+        """Grant an existing local account administrator access."""
+        key = normalize("NFKC", username).strip().casefold()
+        with closing(sqlite3.connect(app.config["ACCOUNTS_DATABASE"])) as db, db:
+            result = db.execute("UPDATE accounts SET role='admin' WHERE username_key=?", (key,))
+        if not result.rowcount:
+            raise click.ClickException("账号不存在，请先在网站注册。")
+        click.echo("已将该本地账号设为管理员。")
 
 
 @account.before_request
@@ -79,8 +94,23 @@ def show_form(register, username="", error=None, status=200, *, nickname=""):
     ), status
 
 
+def safe_destination(value):
+    from urllib.parse import urlsplit
+    if not isinstance(value, str) or len(value) > 1024 or "\\" in value or any(ord(c) < 32 for c in value):
+        return None
+    parsed = urlsplit(value)
+    if parsed.scheme or parsed.netloc or not value.startswith("/") or value.startswith("//"):
+        return None
+    return value
+
+
+def account_key():
+    name = session.get("account_name", "")
+    return normalize("NFKC", name).strip().casefold() if isinstance(name, str) and name else None
+
+
 def sign_in(username, nickname):
-    destination = session.get("study_destination", url_for("study_index"))
+    destination = safe_destination(session.get("study_destination")) or url_for("study_index")
     session.clear()
     session["account_name"] = username
     session["account_nickname"] = nickname or username
@@ -125,6 +155,9 @@ def login():
     if session.get("account_name"):
         return redirect(url_for("study_index"))
     if request.method == "GET":
+        target = safe_destination(request.args.get("next"))
+        if target:
+            session["study_destination"] = target
         return show_form(register=False)
 
     username = normalize("NFKC", request.form.get("username", "")).strip()

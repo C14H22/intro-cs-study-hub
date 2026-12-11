@@ -2,7 +2,8 @@
 import json
 import sqlite3
 
-from flask import jsonify, request, url_for
+from flask import current_app, jsonify, request, url_for
+from auth import account_key
 from . import quiz_bp
 from .db import get_db
 from knowledge_map import CHAPTERS, POINTS, knowledge_ids_for
@@ -37,9 +38,34 @@ def health():
     return jsonify({"ok": True, "questions": get_db().execute("SELECT COUNT(*) FROM questions q JOIN chapters c ON c.id=q.chapter_id WHERE c.code!='demo'").fetchone()[0]})
 
 
+def review_scope(db):
+    if request.args.get('mode') != 'wrong':
+        return None
+    key = account_key()
+    if not key:
+        return set()
+    rows = db.execute("""SELECT s.question_id,s.correct,r.assessment FROM submissions s
+        LEFT JOIN submission_reviews r ON r.submission_id=s.id
+        WHERE s.user_key=? AND s.id=(SELECT MAX(latest.id) FROM submissions latest
+            WHERE latest.user_key=s.user_key AND latest.question_id=s.question_id)""", (key,))
+    return {r['question_id'] for r in rows if r['correct']==0 or r['correct']==-1 and r['assessment']=='revisit'}
+
+
+def scope_filter(db):
+    selected = review_scope(db)
+    raw = request.args.get('question_id')
+    if raw:
+        if not raw.isdecimal() or len(raw)>15 or int(raw)<=0:
+            return selected, error_response('invalid_question','题号不存在',400)
+        selected = {int(raw)} if selected is None else selected & {int(raw)}
+    return selected, None
+
+
 @quiz_bp.get("/api/chapters")
 def list_chapters():
     db = get_db()
+    selected_ids, failure = scope_filter(db)
+    if failure: return failure
     point = request.args.get("knowledge_id")
     if point and point not in POINTS:
         return error_response("invalid_knowledge", "知识点不存在", 400)
@@ -56,13 +82,13 @@ def list_chapters():
         if point and POINTS[point][0] != c["code"]:
             continue
         counts = {kind: 0 for kind in TYPES}
-        if point:
+        if point or selected_ids is not None:
             rows = db.execute(
-                "SELECT q.ext_id,q.qtype,d.metadata_json FROM questions q "
+                "SELECT q.id,q.ext_id,q.qtype,d.metadata_json FROM questions q "
                 "LEFT JOIN question_details d ON d.question_id=q.id WHERE q.chapter_id=?", (c["id"],)
             ).fetchall()
             for row in rows:
-                if point in knowledge_ids_for(c["code"], row["ext_id"], metadata(row)):
+                if (selected_ids is None or row['id'] in selected_ids) and (not point or point in knowledge_ids_for(c["code"], row["ext_id"], metadata(row))):
                     counts[row["qtype"]] += 1
         else:
             for row in db.execute("SELECT qtype,COUNT(*) AS n FROM questions WHERE chapter_id=? GROUP BY qtype", (c["id"],)):
@@ -78,6 +104,8 @@ def list_chapters():
 @quiz_bp.get("/api/chapters/<code>/questions")
 def chapter_questions(code):
     db = get_db()
+    selected_ids, failure = scope_filter(db)
+    if failure: return failure
     if code == 'demo':
         return error_response('invalid_chapter', '章节不存在', 404)
     chapter = db.execute("SELECT id,code,title FROM chapters WHERE code=?", (code,)).fetchone()
@@ -97,6 +125,8 @@ def chapter_questions(code):
         args.append(kind)
     questions = []
     for q in db.execute(sql + " ORDER BY q.order_no,q.id", args).fetchall():
+        if selected_ids is not None and q['id'] not in selected_ids:
+            continue
         meta = metadata(q)
         if point and point not in knowledge_ids_for(code, q["ext_id"], meta):
             continue
@@ -146,7 +176,7 @@ def submit():
     correct_option = next((o["label"] for o in opts if o["is_correct"]), None)
     correct = answer == correct_option if mode == "automatic" else None
     try:
-        cursor = db.execute("INSERT INTO submissions(question_id,answer,correct) VALUES(?,?,?)", (qid, answer, -1 if correct is None else int(correct)))
+        cursor = db.execute("INSERT INTO submissions(question_id,answer,correct,user_key) VALUES(?,?,?,?)", (qid, answer, -1 if correct is None else int(correct), account_key()))
         submission_id = cursor.lastrowid
         db.commit()
     except sqlite3.Error:
@@ -169,8 +199,8 @@ def self_review():
     if not isinstance(sid, int) or isinstance(sid, bool) or not isinstance(assessment, str) or assessment not in {"mastered", "revisit"}:
         return error_response("bad_request", "请选择已掌握或需要再练", 400)
     db = get_db()
-    row = db.execute("SELECT correct FROM submissions WHERE id=?", (sid,)).fetchone()
-    if row is None:
+    row = db.execute("SELECT correct,user_key FROM submissions WHERE id=?", (sid,)).fetchone()
+    if row is None or current_app.config.get("AUTH_ENABLED") and row["user_key"] != account_key():
         return error_response("invalid_submission", "作答记录不存在", 404)
     if row["correct"] != -1:
         return error_response("bad_request", "自动判分题无需自评", 400)

@@ -1,11 +1,21 @@
 {% extends "base.html" %}
 {% block title %}{{ selected.title if selected else ('课程课件' if slides else '知识点学习') }} · CS Study{% endblock %}
+{% block head_extra %}<link rel="stylesheet" href="{{url_for('static',filename='css/mindmap.css')}}">{% endblock %}
 {% block content %}
-<link rel="stylesheet" href="{{url_for('static',filename='css/mindmap.css')}}">
 <div class="learning-page">
-  <header class="page-heading"><div><p class="eyebrow">{{'补充专题' if selected and selected.id == 'tb12' else ('课程课件' if slides else '知识点学习')}}</p><h1>{{selected.title if selected else ('选择要阅读的课件' if slides else '选择要复习的章节')}}</h1></div><div class="heading-actions">
-  {% if selected and not slides %}{% if selected.id in available_pdfs %}<a class="button" href="{{url_for('learning.reader',chapter_id=selected.id)}}">本章课件</a>{% endif %}{% if selected.question_count %}<a class="button primary" href="{{url_for('quiz',chapter_id=selected.id,type='all')}}">开始练习</a>{% else %}<button class="button" disabled>暂无练习</button>{% endif %}{% elif reader %}<a class="button" href="{{url_for('learning.slides')}}">全部课件</a>{% endif %}
-  </div></header>
+  {% if reader %}
+  <header class="page-heading"><div><p class="eyebrow">课程课件</p><h1>{{selected.title}}</h1></div><a class="button" href="{{url_for('learning.slides')}}">全部课件</a></header>
+  {% else %}
+  {% from '_banner.html' import page_banner %}
+  {% call page_banner(selected.title if selected else ('选择要阅读的课件' if slides else '选择要复习的章节'),
+      eyebrow='补充专题' if selected and selected.id == 'tb12' else ('课程课件' if slides else '知识点学习'),
+      image='band-plaza.jpg', compact=True) %}
+    {% if selected and not slides %}
+      {% if selected.id in available_pdfs %}<a class="button" href="{{url_for('learning.reader',chapter_id=selected.id)}}">本章课件</a>{% endif %}
+      {% if selected.question_count %}<a class="button primary" href="{{url_for('quiz',chapter_id=selected.id,type='all')}}">开始练习</a>{% else %}<button class="button" disabled>暂无练习</button>{% endif %}
+    {% elif not slides %}<a class="button" href="{{url_for('site.map_view')}}">课程图谱</a><a class="button" href="{{url_for('site.knowledge')}}">知识点索引</a>{% endif %}
+  {% endcall %}
+  {% endif %}
   {% if missing_pdf %}<div class="empty-state" role="alert"><h2>课件暂未配置</h2><a class="button" href="{{url_for('learning.slides')}}">查看其他课件</a></div>
   {% elif selected and not slides %}
   <section class="knowledge-structure panel" aria-label="章节知识结构">
@@ -16,17 +26,15 @@
         <button type="button" data-map-view="list" aria-pressed="false">列表</button>
       </div>
     </header>
-    {% set rows = (mindmap.groups|length + 1) // 2 %}
+    {% set rows = mindmap.groups|length %}
     <div class="group-map" data-map-layout="map" style="--branch-rows:{{ rows or 1 }}">
       <canvas class="map-lines" aria-hidden="true"></canvas>
       <div class="group-root">{{ selected.title }}</div>
       <div class="group-branches">
         {% for group in mindmap.groups %}
-        {% set left = loop.index <= rows %}
-        <div class="group-row" data-side="{{ 'left' if left else 'right' }}" style="--map-row:{{ loop.index if left else loop.index - rows }}">
+        <div class="group-row" data-side="right" style="--map-row:{{ loop.index }}">
           <button type="button" class="map-group" data-group-id="{{ group.key }}" data-point-ids="{{ group.point_ids|join(' ') }}" aria-pressed="false">
             <span class="map-branch-title">{{ group.title }}</span>
-            {% if group.hint %}<span class="map-branch-hint">{{ group.hint }}</span>{% endif %}
             <span class="selection-mark" aria-hidden="true"></span>
           </button>
         </div>
@@ -71,6 +79,7 @@
       {% for c in chapters %}
         <article class="chapter-card panel" id="{{ c.id }}">
           <div class="chapter-card-content">
+            {% if slides %}{% set slide_icons = {'ch00':'compass','ch01':'binary-tree','ch02':'cpu','ch03':'settings','ch04':'network','ch05':'math-function','ch06':'code','ch07':'tool','ch08':'hierarchy','ch09':'database','ch10':'photo','ch11':'bulb','ch12':'rocket'} %}<span class="slide-card-icon" aria-hidden="true"><svg class="icon"><use href="#i-{{slide_icons.get(c.id,'file-text')}}"></use></svg></span>{% endif %}
             <p class="eyebrow">{{ '补充专题' if c.id == 'tb12' else '第 ' ~ c.id[2:] ~ ' 章' }}</p>
             <h2>{{ c.title }}</h2>
             {% if slides %}

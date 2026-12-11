@@ -17,6 +17,8 @@ test('chapter map contains only the four requested groups and retains seven cont
   const ui = start();
   assert.deepEqual([...ui.doc.querySelectorAll('.map-group>span:first-child')].map(n => n.textContent), ['位与主存','逻辑验错','数值表示','编码与压缩']);
   assert.equal(ui.doc.querySelectorAll('.point-card').length, 7);
+  assert.equal(ui.doc.querySelectorAll('.group-row[data-side=right]').length, 4);
+  assert.equal(ui.doc.querySelectorAll('.group-row[data-side=left]').length, 0);
   assert.equal(ui.doc.querySelectorAll('.group-map .point-card,.group-map .practice-link,.mind-tree').length, 0);
   assert.deepEqual([...ui.doc.querySelectorAll('.point-card:not([hidden])')].map(n=>n.id), ['ch01-k01']);
   ui.dom.window.close();

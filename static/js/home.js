@@ -1,11 +1,12 @@
 (() => {
-  const hero = document.querySelector('.jelly-hero, .study-jelly, .tutor-mascot');
-  if (!hero) return;
+  function initJelly(hero) {
+  if (hero.dataset.jellyReady === 'true') return;
   const canvas = hero.querySelector('canvas');
   const ctx = canvas.getContext('2d');
   if (!ctx) return;
+  hero.dataset.jellyReady = 'true';
   const miniature = !hero.classList.contains('jelly-hero');
-  const pointerArea = miniature ? hero.closest('.study-landing-main') : hero;
+  const pointerArea = miniature ? hero.closest('.study-landing-main, .portal-content, .study-main') || document.body : hero;
 
   const palette = {
     outline: '#5964bc', dark: '#5964d6', mid: '#8995f5', light: '#adb9ff',
@@ -176,5 +177,6 @@
   }
   resize();
   sync();
-
+  }
+  document.querySelectorAll('.jelly-hero, .study-jelly, .tutor-mascot').forEach(initJelly);
 })();

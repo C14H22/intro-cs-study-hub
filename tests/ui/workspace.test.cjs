@@ -6,7 +6,7 @@ const { execFileSync } = require('node:child_process');
 const { JSDOM } = require('jsdom');
 const root = path.resolve(__dirname,'../..');
 const source = fs.readFileSync(path.join(root,'static/js/site.js'),'utf8');
-function start(route='/chapters/ch01',mobile=false,loggedIn=true) {
+function start(route='/chapters/ch01',mobile=false,loggedIn=true,storage={}) {
   const command = [
     'from app import app',
     'client = app.test_client()',
@@ -15,9 +15,42 @@ function start(route='/chapters/ch01',mobile=false,loggedIn=true) {
   ].join('\n');
   const html = execFileSync(process.env.PYTHON||'python3',['-c',command],{cwd:root,encoding:'utf8',env:{...process.env,PYTHONUTF8:'1',PYTHONDONTWRITEBYTECODE:'1'}});
   const dom = new JSDOM(html,{url:'http://localhost'+route,runScripts:'outside-only'});
-  dom.window.matchMedia=()=>({matches:mobile});dom.window.eval(source);
-  return {dom,window:dom.window,doc:dom.window.document};
+  dom.window.matchMedia=query=>({matches:query.includes('max-width')&&mobile});
+  for(const [key,value] of Object.entries(storage)) dom.window.localStorage.setItem(key,value);
+  dom.window.eval(dom.window.document.head.querySelector('script:not([src])').textContent);
+  const initial={sidebar:dom.window.document.documentElement.dataset.sidebar,theme:dom.window.document.documentElement.dataset.theme};
+  dom.window.eval(source);
+  return {dom,window:dom.window,doc:dom.window.document,initial};
 }
+
+test('saved theme and sidebar width are restored before deferred initialization',()=>{
+  const ui=start('/chapters',false,true,{'cs-sidebar-open':'false','cs-theme':'dark'});
+  assert.deepEqual(ui.initial,{sidebar:'collapsed',theme:'dark'});
+  assert.equal(ui.doc.body.classList.contains('sidebar-collapsed'),true);
+  ui.doc.querySelector('[data-sidebar-toggle]').click();
+  assert.equal(ui.doc.documentElement.dataset.sidebar,'expanded');
+  assert.equal(ui.doc.body.classList.contains('sidebar-collapsed'),false);
+  ui.dom.window.close();
+});
+
+test('workspace entry styles load in the head and related knowledge pages keep the campus heading',()=>{
+  for(const route of ['/chapters','/slides','/quiz','/map','/knowledge']){
+    const ui=start(route);
+    assert.equal(ui.doc.body.querySelectorAll('link[rel=stylesheet]').length,0,route);
+    assert.ok(ui.doc.head.querySelector('link[rel=stylesheet][href$="tutor.css"]'),route);
+    if(route==='/quiz') assert.ok(ui.doc.head.querySelector('link[href$="quiz.css"]'));
+    if(route==='/map'||route==='/knowledge') assert.match(ui.doc.querySelector('.learning-page>.page-banner').getAttribute('style'),/band-plaza.jpg/);
+    ui.dom.window.close();
+  }
+});
+
+test('workspace heading stays visible when the global entrance script runs',()=>{
+  const ui=start('/chapters');
+  assert.ok(ui.doc.querySelector('.study-shell [data-reveal]'));
+  ui.window.eval(fs.readFileSync(path.join(root,'static/js/app.js'),'utf8'));
+  assert.equal(ui.doc.documentElement.classList.contains('js-reveal'),false);
+  ui.dom.window.close();
+});
 test('all modules keep a selected chapter and knowledge point in their destinations',()=>{
   const ui=start();
   ui.window.history.replaceState(null,'','#ch01-k04');ui.window.dispatchEvent(new ui.window.HashChangeEvent('hashchange'));

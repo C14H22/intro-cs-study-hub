@@ -1,0 +1,18 @@
+{% extends 'base.html' %}
+{% block title %}课程图谱 · CS Study{% endblock %}
+{% block content %}
+<div class="learning-page">
+{% from '_banner.html' import page_banner %}
+{% call page_banner('课程图谱',eyebrow='知识点学习',image='band-plaza.jpg',compact=True) %}
+<a class="button" href="{{url_for('learning.chapters')}}">章节列表</a><a class="button" href="{{url_for('site.knowledge')}}">知识点索引</a>
+{% endcall %}
+<section class="course-graph panel" aria-label="课程知识结构">
+ <div class="course-graph-root">计算机科学导论<span>{{data.point_total}} 个知识点</span></div>
+ <div class="course-graph-groups">
+ {% for group,cards in groups.items() %}<section class="course-graph-group"><h2>{{group}}</h2><div>
+ {% for card in cards %}<a class="course-graph-chapter" href="{{url_for('learning.chapter',chapter_id=card.id)}}"><span class="eyebrow">{{'补充专题' if card.id=='tb12' else '第 '~card.number~' 章'}}</span><h3>{{card.title}}</h3><p>{{card.preview|join(' · ')}}</p><div class="course-progress"><i style="width:{{card.progress}}%"></i></div><span class="chapter-meta">{{card.question_total}} 题 · 已掌握 {{card.progress}}%</span></a>{% endfor %}
+ </div></section>{% endfor %}
+ </div>
+</section>
+</div>
+{% endblock %}

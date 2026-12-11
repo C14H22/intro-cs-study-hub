@@ -9,6 +9,7 @@
       <a href="{{ url_for('home') }}">返回欢迎页</a>
     </header>
     <main id="main-content" class="account-main">
+      <aside class="account-campus" aria-label="同济校园"><div><p>CS Study</p><h2>一章一章，学懂计算。</h2><p>知识点 · 课件 · 练习 · 同学讨论</p></div></aside>
       <section class="account-panel panel" aria-labelledby="account-title">
         <h1 id="account-title">{{ title }}</h1>
         {% if error %}<p class="account-error" role="alert">{{ error }}</p>{% endif %}

@@ -24,7 +24,7 @@ async function start(kind = 'single', search = null) {
   window.fetch = async (url, options = {}) => {
     const endpoint = String(url);
     const body = options.body ? JSON.parse(options.body) : null;
-    calls.push({ endpoint, body });
+    calls.push({ endpoint, body, headers: options.headers });
     if (endpoint === '/quiz/api/submit' && failNext) { failNext = false; throw new TypeError('offline'); }
     let data;
     if (new URL(endpoint, 'http://localhost').pathname === '/quiz/api/chapters') {
@@ -226,4 +226,26 @@ test('default entry asks for chapter then question type; the sidebar skips chapt
   assert.equal(sidebar.doc.querySelector('[data-type=all] span').textContent, '12 题');
   assert.equal(sidebar.calls.some(call => call.endpoint.includes('/questions')), false);
   sidebar.window.close();
+});
+
+test('wrong-question entry preserves its exact scope across types and clears it when leaving', async () => {
+  const ui=await start('all','chapter_id=ch01&type=all&mode=wrong&question_id=3');
+  const scoped=ui.calls.filter(c=>c.endpoint.includes('/chapters'));
+  assert.ok(scoped.length>=2);
+  for(const call of scoped){const url=new URL(call.endpoint,'http://localhost');assert.equal(url.searchParams.get('mode'),'wrong');assert.equal(url.searchParams.get('question_id'),'3');}
+  ui.doc.querySelector('[data-type=single]').click();await tick();await tick();
+  const last=new URL(ui.calls.at(-1).endpoint,'http://localhost');
+  assert.equal(last.searchParams.get('mode'),'wrong');assert.equal(last.searchParams.get('question_id'),'3');
+  ui.doc.querySelector('#quiz-clear-filter').click();await tick();await tick();
+  assert.equal(ui.window.location.search,'');
+  assert.equal(new URL(ui.calls.at(-1).endpoint,'http://localhost').searchParams.has('mode'),false);
+  ui.window.close();
+});
+
+test('saving an answer sends the current page session token',async()=>{
+  const ui=await start();const token=ui.doc.createElement('meta');token.name='csrf-token';token.content='page-session-token';ui.doc.head.append(token);
+  const radio=ui.doc.querySelector('input[value=A]');radio.checked=true;radio.dispatchEvent(new ui.window.Event('change',{bubbles:true}));
+  ui.doc.querySelector('#quiz-check').click();await tick();await tick();
+  assert.equal(ui.calls.find(c=>c.endpoint==='/quiz/api/submit').headers['X-CSRF-Token'],'page-session-token');
+  ui.window.close();
 });

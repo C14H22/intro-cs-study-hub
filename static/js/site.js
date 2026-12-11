@@ -6,6 +6,7 @@
   const mobile = () => matchMedia('(max-width:760px)').matches;
   const toggles = [...document.querySelectorAll('[data-sidebar-toggle]')];
   function sidebar(open) {
+    if (!mobile()) document.documentElement.dataset.sidebar = open ? 'expanded' : 'collapsed';
     document.body.classList.toggle('sidebar-visible', mobile() && open);
     document.body.classList.toggle('sidebar-collapsed', !mobile() && !open);
     toggles.forEach(b => b.setAttribute('aria-expanded', String(open)));
