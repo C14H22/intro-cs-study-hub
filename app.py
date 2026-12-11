@@ -1,10 +1,12 @@
 from flask import Flask, redirect, render_template, request, session, url_for
 from auth import init_auth
 from quiz import quiz_bp
+from tutor import init_tutor
 from learning import learning, navigation_context
 
 app = Flask(__name__)
 init_auth(app)
+init_tutor(app)
 
 # 刷题后端
 app.register_blueprint(quiz_bp)

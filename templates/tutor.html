@@ -1,0 +1,32 @@
+<link rel="stylesheet" href="{{ url_for('static', filename='css/tutor.css') }}">
+<script src="{{ url_for('static', filename='js/home.js') }}" defer></script>
+<script src="{{ url_for('static', filename='js/tutor.js') }}" defer></script>
+<div class="study-tutor" data-tutor-url="{{ url_for('tutor.ask') }}" data-csrf="{{ session.get('account_csrf', '') }}"
+     data-ai="{{ 'true' if config.WORKERS_AI_ENABLED else 'false' }}">
+  <section class="tutor-panel panel" id="tutor-panel" aria-labelledby="tutor-title" hidden>
+    <header class="tutor-header">
+      <div>
+        <h2 id="tutor-title">水母助教</h2>
+        <p data-tutor-context>计算机科学导论</p>
+      </div>
+      <button class="button compact" type="button" data-tutor-clear>清空</button>
+      <button class="icon-button" type="button" aria-label="关闭水母助教" data-tutor-close>×</button>
+    </header>
+    <div class="tutor-transcript" role="log" aria-label="问答记录" data-tutor-log tabindex="0">
+      <p class="tutor-intro">{{ '可以问我概念，也可以让我给一点解题思路。' if config.WORKERS_AI_ENABLED else '课程资料模式。试试问「补码」或当前章节的知识点。' }}</p>
+    </div>
+    <p class="tutor-status" data-tutor-status role="status" hidden></p>
+    <form class="tutor-form">
+      <label class="sr-only" for="tutor-question">向水母提问</label>
+      <textarea id="tutor-question" rows="2" placeholder="输入课程问题…" maxlength="800" required aria-describedby="tutor-footnote"></textarea>
+      <div class="tutor-form-footer">
+        <span id="tutor-footnote">{{ '问题和相关课程摘要将发给云端模型。' if config.WORKERS_AI_ENABLED else '根据站内知识点查找资料。' }}</span>
+        <button class="button primary compact" type="submit">发送</button>
+      </div>
+    </form>
+  </section>
+  <button class="tutor-toggle" type="button" aria-expanded="false" aria-controls="tutor-panel">
+    <span class="tutor-bubble">可以问我问题</span>
+    <span class="tutor-mascot" aria-hidden="true"><canvas width="40" height="36"></canvas></span>
+  </button>
+</div>

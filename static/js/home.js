@@ -1,10 +1,10 @@
 (() => {
-  const hero = document.querySelector('.jelly-hero, .study-jelly');
+  const hero = document.querySelector('.jelly-hero, .study-jelly, .tutor-mascot');
   if (!hero) return;
   const canvas = hero.querySelector('canvas');
   const ctx = canvas.getContext('2d');
   if (!ctx) return;
-  const miniature = hero.classList.contains('study-jelly');
+  const miniature = !hero.classList.contains('jelly-hero');
   const pointerArea = miniature ? hero.closest('.study-landing-main') : hero;
 
   const palette = {
@@ -164,8 +164,8 @@
     else if (position) { pointer = null; position = anchor(); draw(); }
   }
 
-  pointerArea.addEventListener('pointermove', handlePointer);
-  pointerArea.addEventListener('pointerleave', () => { pointer = null; });
+  pointerArea?.addEventListener('pointermove', handlePointer);
+  pointerArea?.addEventListener('pointerleave', () => { pointer = null; });
   if (!miniature) {
     if (window.ResizeObserver) new ResizeObserver(() => { resize(); sync(); }).observe(hero);
     else window.addEventListener('resize', () => { resize(); sync(); });
