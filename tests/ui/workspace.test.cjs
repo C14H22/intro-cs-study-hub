@@ -6,8 +6,14 @@ const { execFileSync } = require('node:child_process');
 const { JSDOM } = require('jsdom');
 const root = path.resolve(__dirname,'../..');
 const source = fs.readFileSync(path.join(root,'static/js/site.js'),'utf8');
-function start(route='/chapters/ch01',mobile=false) {
-  const html = execFileSync(process.env.PYTHON||'python3',['-c',`from app import app; print(app.test_client().get(${JSON.stringify(route)}).get_data(as_text=True))`],{cwd:root,encoding:'utf8',env:{...process.env,PYTHONUTF8:'1',PYTHONDONTWRITEBYTECODE:'1'}});
+function start(route='/chapters/ch01',mobile=false,loggedIn=true) {
+  const command = [
+    'from app import app',
+    'client = app.test_client()',
+    loggedIn ? "with client.session_transaction() as session: session.update(account_name='test-student', account_csrf='test-token')" : '',
+    `print(client.get(${JSON.stringify(route)}).get_data(as_text=True))`,
+  ].join('\n');
+  const html = execFileSync(process.env.PYTHON||'python3',['-c',command],{cwd:root,encoding:'utf8',env:{...process.env,PYTHONUTF8:'1',PYTHONDONTWRITEBYTECODE:'1'}});
   const dom = new JSDOM(html,{url:'http://localhost'+route,runScripts:'outside-only'});
   dom.window.matchMedia=()=>({matches:mobile});dom.window.eval(source);
   return {dom,window:dom.window,doc:dom.window.document};
@@ -67,4 +73,56 @@ test('map selection opens the containing sidebar group and chapter',()=>{
   assert.equal(point.closest('[data-nav-chapter]').open,true);
   assert.equal(ui.doc.getElementById('ch01-k04').hidden,false);
   ui.dom.window.close();
+});
+
+test('welcome page offers a single start action and its pixel mascot follows a mouse', () => {
+  const ui = start('/', false, false);
+  const { doc, window } = ui;
+  assert.equal(doc.querySelector('.jelly-start').getAttribute('href'), '/study');
+  assert.equal(doc.querySelector('.jelly-login').getAttribute('href'), '/login');
+  assert.equal(doc.querySelector('.study-module-grid'), null);
+  const hero = doc.querySelector('.jelly-hero');
+  const canvas = hero.querySelector('canvas');
+  hero.getBoundingClientRect = () => ({ width: 1200, height: 680, top: 0, left: 0 });
+  const eyePositions = [];
+  const ctx = {
+    clearRect() {},
+    fillRect(x) { if (this.fillStyle === '#28326c') eyePositions.push(x); },
+  };
+  canvas.getContext = () => ctx;
+  window.matchMedia = () => ({ matches: false, addEventListener() {} });
+  let frame;
+  window.requestAnimationFrame = callback => { frame = callback; return 1; };
+  window.eval(fs.readFileSync(path.join(root, 'static/js/home.js'), 'utf8'));
+  assert.ok(eyePositions.length > 0);
+  const before = eyePositions[0];
+  eyePositions.length = 0;
+  const move = new window.MouseEvent('pointermove', { clientX: 320, clientY: 280 });
+  Object.defineProperty(move, 'pointerType', { value: 'mouse' });
+  hero.dispatchEvent(move);
+  frame(16);
+  assert.ok(eyePositions[0] < before);
+  window.close();
+});
+
+
+test('learning home shows three module choices and each sidebar serves its own module', () => {
+  const landing = start('/study');
+  assert.deepEqual([...landing.doc.querySelectorAll('.study-module-card')].map(link => link.getAttribute('href')), [
+    '/chapters', '/slides', '/quiz',
+  ]);
+  assert.equal(landing.doc.querySelector('.study-sidebar'), null);
+  landing.window.close();
+
+  const slides = start('/slides/ch01?knowledge_id=ch01-k04');
+  assert.equal(slides.doc.querySelector('[data-nav-group]'), null);
+  assert.equal(slides.doc.querySelector('[data-scope-chapter=ch01]').getAttribute('aria-current'), 'location');
+  assert.equal(new URL(slides.doc.querySelector('[data-module-link=quiz]').href).searchParams.get('knowledge_id'), 'ch01-k04');
+  slides.window.close();
+
+  const quiz = start('/quiz');
+  assert.equal(quiz.doc.querySelector('[data-nav-group]'), null);
+  assert.equal(quiz.doc.querySelector('[data-scope-chapter=ch01]').getAttribute('href'), '/quiz?chapter_id=ch01');
+  assert.equal(quiz.doc.querySelector('[data-scope-chapter=ch00]'), null);
+  quiz.window.close();
 });

@@ -3,25 +3,96 @@
 {% block content %}
 <link rel="stylesheet" href="{{url_for('static',filename='css/mindmap.css')}}">
 <div class="learning-page">
-  <header class="page-heading"><div><p class="eyebrow">{{'补充专题' if selected and selected.id == 'tb12' else ('课程课件' if slides else '知识点学习')}}</p><h1>{{selected.title if selected else ('课程课件' if slides else '课程知识点')}}</h1></div><div class="heading-actions">
+  <header class="page-heading"><div><p class="eyebrow">{{'补充专题' if selected and selected.id == 'tb12' else ('课程课件' if slides else '知识点学习')}}</p><h1>{{selected.title if selected else ('选择要阅读的课件' if slides else '选择要复习的章节')}}</h1></div><div class="heading-actions">
   {% if selected and not slides %}{% if selected.id in available_pdfs %}<a class="button" href="{{url_for('learning.reader',chapter_id=selected.id)}}">本章课件</a>{% endif %}{% if selected.question_count %}<a class="button primary" href="{{url_for('quiz',chapter_id=selected.id,type='all')}}">开始练习</a>{% else %}<button class="button" disabled>暂无练习</button>{% endif %}{% elif reader %}<a class="button" href="{{url_for('learning.slides')}}">全部课件</a>{% endif %}
   </div></header>
   {% if missing_pdf %}<div class="empty-state" role="alert"><h2>课件暂未配置</h2><a class="button" href="{{url_for('learning.slides')}}">查看其他课件</a></div>
   {% elif selected and not slides %}
-  <section class="knowledge-structure panel" aria-label="章节知识结构"><header class="panel-heading"><h2>知识结构</h2><div class="view-switch" aria-label="展示方式"><button type="button" data-map-view="map" aria-pressed="true">导图</button><button type="button" data-map-view="list" aria-pressed="false">列表</button></div></header>
-    <div class="group-map" data-map-layout="map"><div class="group-root">{{selected.title}}</div><div class="group-trunk" aria-hidden="true"></div><div class="group-branches">{% for group in mindmap.groups %}<div class="group-row"><button type="button" class="map-group" data-group-id="{{group.key}}" data-point-ids="{{group.point_ids|join(' ')}}" aria-pressed="false"><span>{{group.title}}</span><span class="selection-mark" aria-hidden="true"></span></button></div>{% endfor %}</div></div>
+  <section class="knowledge-structure panel" aria-label="章节知识结构">
+    <header class="panel-heading">
+      <h2>知识结构</h2>
+      <div class="view-switch" aria-label="展示方式">
+        <button type="button" data-map-view="map" aria-pressed="true">导图</button>
+        <button type="button" data-map-view="list" aria-pressed="false">列表</button>
+      </div>
+    </header>
+    {% set rows = (mindmap.groups|length + 1) // 2 %}
+    <div class="group-map" data-map-layout="map" style="--branch-rows:{{ rows or 1 }}">
+      <canvas class="map-lines" aria-hidden="true"></canvas>
+      <div class="group-root">{{ selected.title }}</div>
+      <div class="group-branches">
+        {% for group in mindmap.groups %}
+        {% set left = loop.index <= rows %}
+        <div class="group-row" data-side="{{ 'left' if left else 'right' }}" style="--map-row:{{ loop.index if left else loop.index - rows }}">
+          <button type="button" class="map-group" data-group-id="{{ group.key }}" data-point-ids="{{ group.point_ids|join(' ') }}" aria-pressed="false">
+            <span class="map-branch-title">{{ group.title }}</span>
+            {% if group.hint %}<span class="map-branch-hint">{{ group.hint }}</span>{% endif %}
+            <span class="selection-mark" aria-hidden="true"></span>
+          </button>
+        </div>
+        {% endfor %}
+      </div>
+    </div>
   </section>
   <div class="point-list">{% for p in selected.points %}
-    <article class="point-card panel" id="{{p.id}}" tabindex="-1"><header class="point-heading"><h2>{{p.title}}</h2><div class="point-heading-actions">{% if p.pages and selected.id in available_pdfs %}<a class="button compact" href="{{url_for('learning.reader',chapter_id=selected.id,knowledge_id=p.id,page=p.pages[0])}}">课件 {{p.pages[0]}} 页</a>{% endif %}{% if p.practice_mapped %}<a class="button primary compact practice-link" href="{{url_for('quiz',chapter_id=selected.id,knowledge_id=p.id,type='all')}}">练习这个知识点 · {{p.question_count}} 题</a>{% endif %}</div></header>
+    <article class="point-card panel" id="{{p.id}}" tabindex="-1"><header class="point-heading"><h2>{{p.title}}</h2></header>
       <p class="point-intro">{{p.concept}}</p><dl class="point-notes"><div><dt>易错点</dt><dd>{{p.pitfall}}</dd></div><div><dt>示例</dt><dd>{{p.example}}</dd></div></dl>
       {% if p.pages or p.references|default([]) or p.source_note is defined %}<details class="point-sources"><summary>课件与来源</summary>{% if p.pages and selected.id in available_pdfs %}<p>本章课件 {% for page in p.pages %}<a href="{{url_for('learning.reader',chapter_id=selected.id,knowledge_id=p.id,page=page)}}" data-pdf-page="{{page}}">{{page}} 页</a>{% endfor %}</p>{% endif %}{% for ref in p.references|default([]) %}{% if ref.chapter_id in available_pdfs %}<p>{{ref.title}} {% for page in ref.pages %}<a href="{{url_for('learning.reader',chapter_id=ref.chapter_id,page=page)}}">{{page}} 页</a>{% endfor %}</p>{% endif %}{% endfor %}{% if p.source_note is defined %}<p>{{p.source_note}}</p>{% endif %}</details>{% endif %}
+      <div class="point-heading-actions">{% if p.pages and selected.id in available_pdfs %}<a class="button compact" href="{{url_for('learning.reader',chapter_id=selected.id,knowledge_id=p.id,page=p.pages[0])}}">课件 {{p.pages[0]}} 页</a>{% endif %}{% if p.practice_mapped %}<a class="button primary compact practice-link" href="{{url_for('quiz',chapter_id=selected.id,knowledge_id=p.id,type='all')}}">练习这个知识点 · {{p.question_count}} 题</a>{% endif %}</div>
     </article>{% endfor %}</div>
   <script src="{{url_for('static',filename='js/mindmap.js')}}" defer></script>
   {% elif reader %}{% if selected.id in available_pdfs %}
-    <section class="pdf-reader panel" data-pdf-url="{{url_for('learning.pdf',chapter_id=selected.id)}}"><div class="pdf-toolbar"><span>{{selected.title}} · PDF</span><div class="pdf-page-controls"><button type="button" class="button compact" data-pdf-previous>上一页</button><label>第 <input type="number" id="pdf-page" min="1" max="10000" value="{{reader_page}}" aria-label="课件页码"> 页</label><button type="button" class="button compact" data-pdf-jump>跳转</button><button type="button" class="button compact" data-pdf-next>下一页</button></div><a class="button compact" href="{{url_for('learning.pdf',chapter_id=selected.id)}}#page={{reader_page}}" target="_blank" rel="noopener" data-pdf-open>新窗口阅读</a></div><iframe id="course-pdf" title="{{selected.title}}课件" src="{{url_for('learning.pdf',chapter_id=selected.id)}}#page={{reader_page}}"></iframe></section>
+    <section class="pdf-reader panel" data-pdf-url="{{ url_for('learning.pdf', chapter_id=selected.id) }}">
+      <div class="pdf-toolbar">
+        <div class="pdf-document">
+          <span class="file-kind">PDF</span>
+          <span>{{ reader_point.title if reader_point else selected.title }}</span>
+        </div>
+        <div class="pdf-page-controls">
+          <button type="button" class="button compact" data-pdf-previous>上一页</button>
+          <label>第 <input type="number" id="pdf-page" min="1" max="10000" value="{{ reader_page }}" aria-label="课件页码"> 页</label>
+          <button type="button" class="button compact" data-pdf-jump>跳转</button>
+          <button type="button" class="button compact" data-pdf-next>下一页</button>
+        </div>
+        <a class="button compact" href="{{ url_for('learning.pdf', chapter_id=selected.id) }}#page={{ reader_page }}" target="_blank" rel="noopener" data-pdf-open>新窗口阅读</a>
+      </div>
+      <iframe id="course-pdf" title="{{ selected.title }}课件" src="{{ url_for('learning.pdf', chapter_id=selected.id) }}#page={{ reader_page }}"></iframe>
+    </section>
     <section class="panel pdf-topic-links"><h2>本章知识点</h2><div>{% for p in selected.points %}<a class="button" href="{{url_for('learning.chapter',chapter_id=selected.id)}}#{{p.id}}">{{p.title}}</a>{% endfor %}</div></section>
   {% else %}<div class="empty-state panel"><h2>课件待补充</h2><a class="button" href="{{url_for('learning.chapter',chapter_id=selected.id)}}">学习知识点</a></div>{% endif %}
-  {% else %}{% if not slides %}<form class="learn-search" role="search"><label class="sr-only" for="chapter-search">搜索章节或知识点</label><input id="chapter-search" name="q" value="{{q}}" placeholder="搜索章节或知识点"><button class="button" type="submit">搜索</button></form>{% endif %}
-    <div class="chapter-grid">{% for c in chapters %}<article class="chapter-card panel" id="{{c.id}}">{% if slides %}<div class="slide-cover" aria-hidden="true"><span>CS STUDY / {{c.id|upper}}</span><strong>{{c.title}}</strong><i></i><i></i></div>{% endif %}<div class="chapter-card-content"><p class="eyebrow">{{'补充专题' if c.id == 'tb12' else '第 ' ~ c.id[2:] ~ ' 章'}}</p><h2>{{c.title}}</h2>{% if slides %}<div class="card-actions"><span class="file-kind">PDF</span>{% if c.id in available_pdfs %}<a class="button primary" href="{{url_for('learning.reader',chapter_id=c.id)}}">阅读课件</a>{% else %}<span class="status-label">课件待补充</span>{% endif %}</div>{% else %}<p class="chapter-meta">{{c.points|length}} 个知识点 · {{c.question_count}} 道题</p><a class="button primary" href="{{url_for('learning.chapter',chapter_id=c.id)}}">开始学习</a>{% endif %}</div></article>{% else %}<div class="empty-state"><h2>没有匹配的知识点</h2><a class="button" href="{{url_for('learning.chapters')}}">查看全部章节</a></div>{% endfor %}</div>
+  {% else %}
+    {% set search_label = '搜索课件章节' if slides else '搜索章节或知识点' %}
+    <form class="learn-search" role="search">
+      <label class="sr-only" for="chapter-search">{{ search_label }}</label>
+      <input id="chapter-search" name="q" value="{{ q }}" placeholder="{{ search_label }}">
+      <button class="button" type="submit">搜索</button>
+    </form>
+    <div class="chapter-grid">
+      {% for c in chapters %}
+        <article class="chapter-card panel" id="{{ c.id }}">
+          <div class="chapter-card-content">
+            <p class="eyebrow">{{ '补充专题' if c.id == 'tb12' else '第 ' ~ c.id[2:] ~ ' 章' }}</p>
+            <h2>{{ c.title }}</h2>
+            {% if slides %}
+              {% if c.id in available_pdfs %}
+                <p class="chapter-meta">PDF 课件</p>
+                <a class="button primary" href="{{ url_for('learning.reader', chapter_id=c.id) }}">阅读课件</a>
+              {% else %}
+                <p class="chapter-meta">课件待补充</p>
+                <button class="button" type="button" disabled>暂无课件</button>
+              {% endif %}
+            {% else %}
+              <p class="chapter-meta">{{ c.points|length }} 个知识点 · {{ c.question_count }} 道题</p>
+              <a class="button primary" href="{{ url_for('learning.chapter', chapter_id=c.id) }}">开始学习</a>
+            {% endif %}
+          </div>
+        </article>
+      {% else %}
+        <div class="empty-state">
+          <h2>{{ '没有匹配的课件' if slides else '没有匹配的知识点' }}</h2>
+          <a class="button" href="{{ url_for('learning.slides' if slides else 'learning.chapters') }}">{{ '查看全部课件' if slides else '查看全部章节' }}</a>
+        </div>
+      {% endfor %}
+    </div>
   {% endif %}
 </div>{% endblock %}

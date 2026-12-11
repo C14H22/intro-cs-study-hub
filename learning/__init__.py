@@ -22,6 +22,7 @@ def practice_catalog():
     return g.practice_catalog
 
 
+@learning.context_processor
 def navigation_context():
     catalog = practice_catalog()
     for chapter in catalog:
@@ -42,23 +43,13 @@ def navigation_context():
             return url_for('learning.chapter', chapter_id=chapter, _anchor=point) if chapter else url_for('learning.chapters')
         if target == 'slides':
             return url_for('learning.reader', chapter_id=chapter, knowledge_id=point) if chapter else url_for('learning.slides')
-        values = {'chapter_id': chapter, 'knowledge_id': point, 'type': 'all' if point else request.args.get('type', 'single')}
+        values = {'chapter_id': chapter, 'knowledge_id': point, 'type': 'all' if point else None}
         return url_for('quiz', **{k: v for k, v in values.items() if v})
 
     return {'navigation_catalog': catalog, 'workspace_module': module,
             'nav_chapter_id': selected['id'] if selected else '', 'nav_knowledge_id': point_id,
             'scope_link': scope_link, 'available_pdfs': {
                 c['id'] for c in CHAPTERS if (ROOT / 'slides' / c['file']).is_file()}}
-
-
-@learning.context_processor
-def pdf_availability():
-    return {
-        "available_pdfs": {
-            chapter["id"] for chapter in CHAPTERS
-            if (ROOT / "slides" / chapter["file"]).is_file()
-        }
-    }
 
 
 @learning.get("/chapters")
@@ -89,8 +80,13 @@ def chapter(chapter_id):
 
 @learning.get("/slides")
 def slides():
+    query = request.args.get("q", "").strip()
+    items = [
+        chapter for chapter in CHAPTERS
+        if not query or query.casefold() in chapter["title"].casefold()
+    ]
     return render_template(
-        "learning.html", chapters=CHAPTERS, selected=None, q="", slides=True
+        "learning.html", chapters=items, selected=None, q=query, slides=True
     )
 
 
@@ -107,7 +103,7 @@ def reader(chapter_id):
     except (TypeError, ValueError):
         page = 1
     return render_template('learning.html', chapters=catalog, selected=selected, q='',
-                           slides=True, reader=True, reader_page=page)
+                           slides=True, reader=True, reader_page=page, reader_point=point)
 
 
 @learning.get("/slides/<chapter_id>/pdf")

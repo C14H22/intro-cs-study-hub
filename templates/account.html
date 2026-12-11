@@ -1,0 +1,40 @@
+{% extends "base.html" %}
+{% set title = '创建账号' if register else '登录' %}
+{% block title %}{{ title }} · CS Study{% endblock %}
+{% block site_layout %}
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/account.css') }}">
+  <div class="account-page">
+    <header class="account-header">
+      <a class="site-brand" href="{{ url_for('home') }}" aria-label="CS Study 首页">CS Study<span class="brand-period">.</span></a>
+      <a href="{{ url_for('home') }}">返回欢迎页</a>
+    </header>
+    <main id="main-content" class="account-main">
+      <section class="account-panel panel" aria-labelledby="account-title">
+        <h1 id="account-title">{{ title }}</h1>
+        {% if error %}<p class="account-error" role="alert">{{ error }}</p>{% endif %}
+        <form method="post" action="{{ url_for('account.register' if register else 'account.login') }}">
+          <input type="hidden" name="csrf_token" value="{{ session['account_csrf'] }}">
+          <label for="username">用户名</label>
+          <input id="username" name="username" type="text" value="{{ username }}" autocomplete="username" maxlength="32" required>
+          {% if register %}
+            <label for="nickname">昵称</label>
+            <input id="nickname" name="nickname" type="text" value="{{ nickname }}" autocomplete="nickname" maxlength="24" required>
+          {% endif %}
+          <label for="password">密码</label>
+          <input id="password" name="password" type="password" autocomplete="{{ 'new-password' if register else 'current-password' }}" maxlength="128"{% if register %} minlength="12" aria-describedby="password-hint"{% endif %} required>
+          {% if register %}
+            <p id="password-hint" class="account-hint">至少 12 个字符</p>
+            <label for="password-confirmation">确认密码</label>
+            <input id="password-confirmation" name="password_confirmation" type="password" autocomplete="new-password" minlength="12" maxlength="128" required>
+          {% endif %}
+          <button class="button primary" type="submit">{{ title }}</button>
+        </form>
+        {% if register %}
+          <p class="account-switch">已有账号？ <a href="{{ url_for('account.login') }}">登录</a></p>
+        {% else %}
+          <p class="account-switch">第一次使用？ <a href="{{ url_for('account.register') }}">创建账号</a></p>
+        {% endif %}
+      </section>
+    </main>
+  </div>
+{% endblock %}

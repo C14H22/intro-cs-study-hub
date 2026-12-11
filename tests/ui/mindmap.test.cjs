@@ -6,7 +6,7 @@ const { execFileSync } = require('node:child_process');
 const { JSDOM } = require('jsdom');
 const root = path.resolve(__dirname, '../..');
 const source = fs.readFileSync(path.join(root, 'static/js/mindmap.js'), 'utf8');
-const html = execFileSync(process.env.PYTHON || 'python3', ['-c', "from app import app; print(app.test_client().get('/chapters/ch01').get_data(as_text=True))"], { cwd: root, encoding: 'utf8', env: { ...process.env, PYTHONDONTWRITEBYTECODE: '1', PYTHONUTF8: '1' } });
+const html = execFileSync(process.env.PYTHON || 'python3', ['-c', "from app import app\nclient = app.test_client()\nwith client.session_transaction() as session: session.update(account_name='test-student', account_csrf='test-token')\nprint(client.get('/chapters/ch01').get_data(as_text=True))"], { cwd: root, encoding: 'utf8', env: { ...process.env, PYTHONDONTWRITEBYTECODE: '1', PYTHONUTF8: '1' } });
 function start() {
   const dom = new JSDOM(html, { url: 'http://localhost/chapters/ch01', runScripts: 'outside-only' });
   dom.window.HTMLElement.prototype.scrollIntoView = function () {};

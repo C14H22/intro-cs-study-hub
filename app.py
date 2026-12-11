@@ -1,8 +1,10 @@
-from flask import Flask, render_template, redirect, url_for
+from flask import Flask, redirect, render_template, request, session, url_for
+from auth import init_auth
 from quiz import quiz_bp
 from learning import learning, navigation_context
 
 app = Flask(__name__)
+init_auth(app)
 
 # 刷题后端
 app.register_blueprint(quiz_bp)
@@ -10,7 +12,21 @@ app.register_blueprint(quiz_bp)
 # 章节知识点与课件模块
 app.register_blueprint(learning)
 
-app.context_processor(navigation_context)
+
+@app.before_request
+def require_study_account():
+    study_pages = {"study_index", "chapters", "slides", "quiz"}
+    if (request.blueprint == "learning" or request.endpoint in study_pages) and not session.get("account_name"):
+        target = request.full_path.removesuffix("?")
+        if len(target) <= 1024 and target.startswith("/") and not target.startswith(("//", "/\\")):
+            session["study_destination"] = target
+        return redirect(url_for("account.login"))
+
+
+@app.get("/study")
+def study_index():
+    nickname = session.get("account_nickname") or session["account_name"]
+    return render_template("study.html", nickname=nickname), {"Cache-Control": "no-store"}
 
 
 @app.get("/")
@@ -31,7 +47,7 @@ def slides():
 
 @app.get("/quiz")
 def quiz():
-    return render_template("quiz.html")
+    return render_template("quiz.html", **navigation_context())
 
 
 if __name__ == "__main__":

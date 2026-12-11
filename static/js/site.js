@@ -33,11 +33,15 @@
   });
   function scope(chapter, point = '') {
     const valid = [...document.querySelectorAll('[data-scope-chapter]')].some(a => a.dataset.scopeChapter === chapter);
-    if (!valid) return;
-    point = [...document.querySelectorAll('[data-scope-point]')].some(a => a.dataset.scopePoint === point && a.dataset.scopeChapter === chapter) ? point : '';
+    if (chapter && !valid) return;
+    if (shell.dataset.module === 'learn') {
+      point = [...document.querySelectorAll('[data-scope-point]')].some(link =>
+        link.dataset.scopePoint === point && link.dataset.scopeChapter === chapter
+      ) ? point : '';
+    }
     shell.dataset.chapter = chapter; shell.dataset.knowledge = point;
     document.querySelectorAll('[data-scope-chapter]').forEach(a => {
-      const active = a.dataset.scopeChapter === chapter && (point ? a.dataset.scopePoint === point : !a.dataset.scopePoint);
+      const active = a.dataset.scopeChapter === chapter && (shell.dataset.module !== 'learn' || (point ? a.dataset.scopePoint === point : !a.dataset.scopePoint));
       if (active) {
         a.setAttribute('aria-current', 'location');
         let ancestor = a.parentElement;
@@ -51,21 +55,29 @@
       group.dataset.activeGroup = String([...group.querySelectorAll('[data-scope-point]')].some(a => a.dataset.scopePoint === point && a.dataset.scopeChapter === chapter));
     });
     document.querySelectorAll('[data-module-link]').forEach(a => {
+      if (!chapter) {
+        a.href = a.dataset.moduleHome;
+        return;
+      }
       const type = a.dataset.moduleLink;
       const url = new URL(type === 'learn' ? '/chapters/' + chapter : type === 'slides' ? '/slides/' + chapter : '/quiz', location.origin);
       if (type === 'learn' && point) url.hash = point;
-      else { if (type === 'quiz') { url.searchParams.set('chapter_id', chapter); url.searchParams.set('type', point ? 'all' : new URLSearchParams(location.search).get('type') || 'single'); } if (point) url.searchParams.set('knowledge_id', point); }
+      else {
+        if (type === 'quiz') {
+          url.searchParams.set('chapter_id', chapter);
+          if (point) url.searchParams.set('type', 'all');
+        }
+        if (point) url.searchParams.set('knowledge_id', point);
+      }
       a.href = url.pathname + url.search + url.hash;
     });
-    write('cs-learning-scope', { chapter, point });
   }
   function fromLocation() {
     let point = shell.dataset.knowledge || '';
-    try { if (location.hash) point = decodeURIComponent(location.hash.slice(1)); } catch {}
+    try { if (shell.dataset.module === 'learn' && location.hash) point = decodeURIComponent(location.hash.slice(1)); } catch {}
     scope(shell.dataset.chapter, point);
   }
   fromLocation();
-  if (!shell.dataset.chapter) { const saved = read('cs-learning-scope', null); if (saved) scope(saved.chapter, saved.point); }
   addEventListener('hashchange', fromLocation);
   document.addEventListener('study:scope', e => scope(e.detail.chapter, e.detail.point));
   const reader = document.querySelector('[data-pdf-url]');

@@ -16,14 +16,28 @@ GROUPS = {
     "tb12": [("计算模型", [1, 2]), ("判定与复杂度", [3, 4]), ("问题分类", [5]), ("公钥密码", [6])],
 }
 
+DATA_STORAGE_HINTS = {
+    "位与主存": "位 · 字节 · 主存",
+    "逻辑验错": "布尔运算 · 奇偶校验",
+    "数值表示": "二进制 · 补码 · 浮点数",
+    "编码与压缩": "信息编码 · 数据压缩",
+}
+
+
 def build_mindmap(chapter):
     points = {p['id']: p for p in chapter['points']}
     definitions = GROUPS.get(chapter['id'], [('知识结构', list(range(1, len(points) + 1)))])
+    hints = DATA_STORAGE_HINTS if chapter['id'] == 'ch01' else {}
     groups, represented = [], set()
     for index, (title, numbers) in enumerate(definitions):
         ids = [f"{chapter['id']}-k{n:02}" for n in numbers if f"{chapter['id']}-k{n:02}" in points]
         if ids:
-            groups.append({'key': f'group-{chapter["id"]}-{index}', 'title': title, 'point_ids': ids})
+            groups.append({
+                'key': f'group-{chapter["id"]}-{index}',
+                'title': title,
+                'point_ids': ids,
+                'hint': hints.get(title),
+            })
             represented.update(ids)
     missing = [p for p in points if p not in represented]
     if missing:
