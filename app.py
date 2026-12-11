@@ -1,6 +1,7 @@
 from flask import Flask, redirect, render_template, request, session, url_for
 from auth import init_auth
 from quiz import quiz_bp
+from quiz.history import practice_history
 from tutor import init_tutor
 from learning import learning, navigation_context
 
@@ -10,6 +11,7 @@ init_tutor(app)
 
 # 刷题后端
 app.register_blueprint(quiz_bp)
+app.register_blueprint(practice_history)
 
 # 章节知识点与课件模块
 app.register_blueprint(learning)
@@ -49,7 +51,7 @@ def slides():
 
 @app.get("/quiz")
 def quiz():
-    return render_template("quiz.html", **navigation_context())
+    return render_template("quiz.html", **navigation_context()), {"Cache-Control": "no-store"}
 
 
 if __name__ == "__main__":

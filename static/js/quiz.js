@@ -14,6 +14,18 @@
   let chapterSearch = "";
   let chapters = [], questions = [], answers = [], results = [];
   let current = 0, busy = false, locked = false, activeTitle = "", activeChapter = null;
+  let record = null, completed = false;
+  const practiceHistory = createPracticeHistory({
+    url: page.dataset.historyUrl,
+    account: page.dataset.account,
+    csrf: page.dataset.csrf,
+    request,
+    onStatus: (message) => { find("save-status").textContent = message; },
+    onFork: (saved) => {
+      if (record === saved && ["practice", "results"].includes(page.dataset.quizView)) setPracticeURL();
+      if (page.dataset.quizView === "history") openHistory(false);
+    },
+  });
 
   function element(tag, text = "", className = "") {
     const node = document.createElement(tag);
@@ -33,7 +45,11 @@
     try {
       const response = await fetch(url, { ...options, signal: controller.signal });
       const data = await response.json().catch(() => null);
-      if (!response.ok) throw new Error(data?.error?.message || "服务暂时不可用，请稍后重试。");
+      if (!response.ok) {
+        const error = new Error(data?.error?.message || "服务暂时不可用，请稍后重试。");
+        error.status = response.status;
+        throw error;
+      }
       if (!data || typeof data !== "object") throw new Error("数据格式异常，请重新加载。");
       return data;
     } catch (error) {
@@ -44,7 +60,9 @@
   }
   function show(panel, focus = true) {
     page.dataset.quizView = panel;
-    for (const name of ["chapters", "setup", "practice", "results"]) find(name).hidden = name !== panel;
+    for (const name of ["chapters", "setup", "practice", "results", "history"]) find(name).hidden = name !== panel;
+    find("open-history").hidden = panel === "history";
+    find("new-practice").hidden = panel !== "history";
     const typeSlot = panel === "setup" ? find("setup-types") : find("practice-types");
     typeSlot.append(find("types"));
     const titles = {
@@ -52,10 +70,77 @@
       setup: activeTitle,
       practice: find("practice-title").textContent,
       results: "练习结果",
+      history: "做题记录",
     };
     find("page-title").textContent = titles[panel];
-    find("page-context").textContent = panel === "chapters" || panel === "setup" ? "题库刷题" : "题库刷题 · " + activeTitle;
-    if (focus) find(panel === "chapters" ? "page-title" : panel + "-title").focus();
+    find("page-context").textContent = ["practice", "results"].includes(panel) ? "题库刷题 · " + activeTitle : "题库刷题";
+    if (focus) find(["chapters", "history"].includes(panel) ? "page-title" : panel + "-title").focus();
+  }
+  function setPracticeURL() {
+    const url = new URL(location.pathname, location.origin);
+    url.searchParams.set("chapter_id", activeChapter.code);
+    url.searchParams.set("type", kind);
+    if (point) url.searchParams.set("knowledge_id", point);
+    if (record.snapshot) url.searchParams.set("attempt", record.id);
+    history.replaceState(null, "", url.pathname + url.search);
+  }
+  function savePractice() {
+    if (!record) return;
+    const firstSave = !record.snapshot;
+    practiceHistory.save(record, {
+      chapter: activeChapter, title: find("practice-title").textContent,
+      kind, point, questions, answers, results, current, locked, complete: completed, updatedAt: Date.now(),
+    });
+    if (firstSave) setPracticeURL();
+  }
+  async function openHistory(focus = true) {
+    if (busy) return;
+    history.replaceState(null, "", location.pathname + "?history=1");
+    show("history", focus);
+    find("history-status").textContent = "正在加载做题记录…";
+    find("reload-history").hidden = true;
+    const { attempts, error } = await practiceHistory.list();
+    if (find("history").hidden) return;
+    const date = new Intl.DateTimeFormat("zh-CN", { dateStyle: "medium", timeStyle: "short" });
+    find("history-list").replaceChildren(...attempts.map(attempt => {
+      const row = element("article", "", "panel quiz-history-row");
+      const info = element("div");
+      info.append(element("h2", attempt.title), element("p", [
+        names[attempt.kind], attempt.complete ? "已提交" : "进行中",
+        "已答 " + attempt.answered + " / " + attempt.total + " 题", date.format(attempt.updatedAt),
+      ].join(" · ")));
+      row.append(info, button(attempt.complete ? "查看结果" : "继续作答",
+        () => restoreAttempt(attempt.id), attempt.complete ? "button" : "button primary"));
+      return row;
+    }));
+    find("history-status").textContent = error || (attempts.length ? "" : "还没有做题记录。开始作答后，进度会自动保存。");
+    find("reload-history").hidden = !error;
+  }
+  async function restoreAttempt(id) {
+    if (busy) return;
+    busy = true;
+    show("history", false);
+    find("history-status").textContent = "正在恢复练习…";
+    let failure;
+    try {
+      const saved = await practiceHistory.load(id);
+      const snapshot = saved.snapshot;
+      record = saved;
+      ({ kind, point, questions, answers, results, current, locked, complete: completed } = snapshot);
+      activeChapter = snapshot.chapter;
+      activeTitle = activeChapter.title;
+      pointChapter = activeChapter.code;
+      busy = false;
+      renderPractice(snapshot.title);
+      if (completed) showResults();
+      else show("practice");
+    } catch (error) {
+      failure = error;
+    } finally { busy = false; }
+    if (failure) {
+      await openHistory();
+      if (!find("history").hidden) find("history-status").textContent = failure.message;
+    }
   }
   function renderTypeBreakdown() {
     const counts = new Map();
@@ -90,6 +175,7 @@
     details.open = open;
     details.append(element("summary", title));
     for (const [index, url] of urls.entries()) {
+      if (!localURL(url)) continue;
       const link = element("a");
       link.href = url;
       link.target = "_blank";
@@ -104,11 +190,16 @@
     }
     return details;
   }
+  function localURL(url) {
+    return typeof url === "string" && url.startsWith("/") && !url.startsWith("//") && !/[\\\s]/.test(url);
+  }
   function openQuestion(index, focus = true) {
     if (index < 0 || index >= questions.length) return;
+    const moved = current !== index;
     current = index;
+    if (moved && record?.snapshot) savePractice();
     const q = questions[index];
-    const readOnly = locked || Boolean(results[index]);
+    const readOnly = busy || locked || Boolean(results[index]);
     find("position").textContent = "第 " + (index + 1) + " / " + questions.length + " 题";
     find("question-kind").textContent = q.type_title;
     find("stem").textContent = q.qtype === "matching" ? "请选择与下面描述对应的术语" : q.stem;
@@ -156,12 +247,43 @@
     find("previous").disabled = busy || index === 0;
     find("next").disabled = busy || index === questions.length - 1;
     find("check").disabled = busy || readOnly;
-    find("check").hidden = readOnly;
+    find("check").hidden = locked || Boolean(results[index]);
     find("next").classList.toggle("quiz-primary", readOnly);
     find("feedback").replaceChildren();
     if (results[index]) renderInlineResult(results[index]);
     updateProgress();
     if (focus) find("stem").focus();
+  }
+  function assessmentActions(result) {
+    const reviewed = record;
+    const actions = element("div", "", "quiz-self-actions");
+    const message = element("span", result.assessment ? "自评已保存" : "请选择自评结果", "quiz-review-status");
+    const ratings = ["mastered", "revisit"];
+    const update = () => controls.forEach((control, index) =>
+      control.setAttribute("aria-pressed", String(ratings[index] === result.assessment)));
+    const controls = ratings.map(assessment => button(assessment === "mastered" ? "已掌握" : "需要再练", async () => {
+      controls.forEach(control => { control.disabled = true; });
+      try {
+        await request(page.dataset.reviewUrl, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ submission_id: result.submission_id, assessment }) });
+        result.assessment = assessment;
+        if (reviewed === record) {
+          savePractice();
+        } else {
+          const snapshot = reviewed.snapshot;
+          const storedResult = snapshot.results.find(item => item?.submission_id === result.submission_id);
+          if (storedResult) {
+            storedResult.assessment = assessment;
+            practiceHistory.save(reviewed, { ...snapshot, updatedAt: Date.now() });
+          }
+        }
+        update();
+        message.textContent = "自评已保存";
+      } catch (error) { message.textContent = error.message; }
+      finally { controls.forEach(control => { control.disabled = false; }); }
+    }));
+    update();
+    actions.append(...controls, message);
+    return actions;
   }
   function renderInlineResult(result) {
     const area = find("feedback");
@@ -170,24 +292,10 @@
     if (result.explanation) area.append(element("p", result.explanation, "quiz-explanation"));
     if (result.review_notes) area.append(element("p", "勘误提示：" + result.review_notes, "quiz-erratum"));
     if (result.answer_images.length) area.append(pictures("原参考答案与图表", result.answer_images, questions[current].qtype === "essay"));
-    if (result.correct === null) {
-      const actions = element("div", "", "quiz-self-actions");
-      const message = element("span", result.assessment ? "自评已保存" : "请选择自评结果", "quiz-review-status");
-      const controls = ["mastered", "revisit"].map((assessment) => button(assessment === "mastered" ? "已掌握" : "需要再练", async () => {
-        controls.forEach((b) => { b.disabled = true; });
-        try {
-          await request(page.dataset.reviewUrl, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ submission_id: result.submission_id, assessment }) });
-          result.assessment = assessment;
-          controls.forEach((b, index) => b.setAttribute("aria-pressed", String(["mastered", "revisit"][index] === assessment)));
-          message.textContent = "自评已保存";
-        } catch (error) { message.textContent = error.message; }
-        finally { controls.forEach((b) => { b.disabled = false; }); }
-      }));
-      controls.forEach((b, index) => b.setAttribute("aria-pressed", String(["mastered", "revisit"][index] === result.assessment)));
-      actions.append(...controls, message); area.append(actions);
-    }
+    if (result.correct === null) area.append(assessmentActions(result));
     const links = element("div", "", "quiz-knowledge-links");
     for (const link of result.knowledge_links) {
+      if (!localURL(link.url)) continue;
       const a = element("a", "回顾：" + link.title);
       a.href = link.url; a.target = "_blank"; a.rel = "noopener"; links.append(a);
     }
@@ -196,26 +304,39 @@
   async function checkCurrent() {
     if (busy || results[current]) return;
     if (!answered(answers[current])) { find("error").textContent = "请先填写本题答案，再核对。"; return; }
-    busy = true; find("check").disabled = true;
+    busy = true;
+    openQuestion(current, false);
     find("error").textContent = "正在保存并核对本题…";
     try {
-      results[current] = await request(page.dataset.submitUrl, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ question_id: questions[current].id, answer: answers[current] }) });
+      results[current] = await grade(current);
+      savePractice();
       find("error").textContent = "";
     } catch (error) { find("error").textContent = error.message; }
     finally { busy = false; openQuestion(current, false); }
   }
+  async function grade(index) {
+    const question = questions[index];
+    const result = await request(page.dataset.submitUrl, {
+      method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ question_id: question.id, question_key: question.question_key, answer: answers[index] }),
+    });
+    const matchesQuestion = question.question_key
+      ? result.question_key === question.question_key : result.question_id === question.id;
+    if (!matchesQuestion || !["automatic", "self_review"].includes(result.grading_mode)
+        || result.grading_mode === "automatic" && typeof result.correct !== "boolean") {
+      throw new Error("判分数据异常，请重试。");
+    }
+    return result;
+  }
   function countFor(chapter) { return kind === "all" ? chapter.question_count : chapter.type_counts[kind] || 0; }
   function renderTypes() {
-    const scopeCode = activeChapter?.code || pointChapter;
-    const scope = scopeCode ? chapters.filter(c => c.code === scopeCode) : chapters;
+    const scope = activeChapter ? [activeChapter] : chapters.filter(c => !pointChapter || c.code === pointChapter);
     const total = scope.reduce((n, c) => n + c.question_count, 0);
     find("bank-count").textContent = total + " 道题";
     find("types").replaceChildren(...Object.entries(names).map(([type, title]) => {
       const count = type === "all" ? total : scope.reduce((n, c) => n + (c.type_counts[type] || 0), 0);
       const node = button("", () => {
         if (busy || kind === type) return;
-        if (!find("practice").hidden && answers.some(answered) && !results.every(Boolean) &&
-            !window.confirm("切换题型会开始一组新练习，继续吗？")) return;
         if (!find("practice").hidden) {
           openChapter(activeChapter, type);
           return;
@@ -287,24 +408,14 @@
       answers = questions.map(() => null);
       results = questions.map(() => null);
       locked = false;
+      completed = false;
+      current = 0;
       activeTitle = chapter.title;
       activeChapter = chapter;
-      renderTypes();
-      const scopeURL = new URL(location.href);
-      scopeURL.searchParams.set('chapter_id', chapter.code);
-      scopeURL.searchParams.set('type', kind);
-      if (point) scopeURL.searchParams.set('knowledge_id', point); else scopeURL.searchParams.delete('knowledge_id');
-      history.replaceState(null, '', scopeURL.pathname + scopeURL.search);
-      document.dispatchEvent(new CustomEvent('study:scope', { detail: { chapter: chapter.code, point } }));
-      find("practice-title").textContent = data.knowledge_title || chapter.title;
-      find("practice-kind").textContent = names[kind] + " · " + chapter.title;
-      renderTypeBreakdown();
-      find("numbers").replaceChildren(...questions.map((_, index) => button(index + 1, () => { if (!busy) openQuestion(index); })));
+      record = practiceHistory.start();
       find("empty").textContent = "";
-      find("error").textContent = "";
-      find("submit").textContent = "提交练习";
       busy = false;
-      openQuestion(0, false);
+      renderPractice(data.knowledge_title || chapter.title);
       show("practice");
     } catch (error) { status.textContent = error.message; }
     finally {
@@ -312,6 +423,18 @@
       find("start").disabled = false;
       source.removeAttribute("aria-busy");
     }
+  }
+  function renderPractice(title) {
+    renderTypes();
+    setPracticeURL();
+    document.dispatchEvent(new CustomEvent("study:scope", { detail: { chapter: activeChapter.code, point } }));
+    find("practice-title").textContent = title;
+    find("practice-kind").textContent = names[kind] + " · " + activeTitle;
+    renderTypeBreakdown();
+    find("numbers").replaceChildren(...questions.map((_, index) => button(index + 1, () => { if (!busy) openQuestion(index); })));
+    find("error").textContent = locked && !completed ? "答案和已完成的判分已恢复。可继续提交剩余题目。" : "";
+    find("submit").textContent = locked && !completed ? "重试未完成提交" : "提交练习";
+    openQuestion(current, false);
   }
   async function loadChapters() {
     if (busy) return;
@@ -354,25 +477,10 @@
       if (result.explanation) item.append(element("p", result.explanation, "quiz-explanation"));
       if (result.review_notes) item.append(element("p", "勘误提示：" + result.review_notes, "quiz-erratum"));
       if (result.answer_images.length) item.append(pictures("查看原参考答案与图表", result.answer_images, q.qtype === "essay"));
-      if (manual) {
-        const actions = element("div", "", "quiz-self-actions");
-        const status = element("span", result.assessment ? "自评已保存" : "请选择自评结果", "quiz-review-status");
-        const ratingButtons = ["mastered", "revisit"].map((assessment) => button(assessment === "mastered" ? "已掌握" : "需要再练", async () => {
-          ratingButtons.forEach((b) => { b.disabled = true; });
-          try {
-            await request(page.dataset.reviewUrl, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ submission_id: result.submission_id, assessment }) });
-            result.assessment = assessment;
-            ratingButtons.forEach((b, i) => b.setAttribute("aria-pressed", String(["mastered", "revisit"][i] === assessment)));
-            status.textContent = "自评已保存";
-          } catch (error) { status.textContent = error.message; }
-          finally { ratingButtons.forEach((b) => { b.disabled = false; }); }
-        }));
-        ratingButtons.forEach((b, i) => b.setAttribute("aria-pressed", String(["mastered", "revisit"][i] === result.assessment)));
-        actions.append(...ratingButtons, status);
-        item.append(actions);
-      }
+      if (manual) item.append(assessmentActions(result));
       const links = element("div", "", "quiz-knowledge-links");
       for (const link of result.knowledge_links) {
+        if (!localURL(link.url)) continue;
         const a = element("a", "回顾：" + link.title);
         a.href = link.url; a.target = "_blank"; a.rel = "noopener";
         a.setAttribute("aria-label", "回顾：" + link.title + "，在新标签页打开并保留本次结果");
@@ -387,6 +495,7 @@
   async function submit() {
     if (busy) return;
     busy = true; locked = true;
+    savePractice();
     find("practice").setAttribute("aria-busy", "true");
     find("submit").disabled = true;
     document.querySelectorAll(".quiz-page [data-quiz-back]").forEach((b) => { b.disabled = true; });
@@ -395,14 +504,11 @@
       for (let index = 0; index < questions.length; index++) {
         if (results[index]) continue;
         find("error").textContent = "正在保存作答 " + (index + 1) + " / " + questions.length + "…";
-        const result = await request(page.dataset.submitUrl, {
-          method: "POST", headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ question_id: questions[index].id, answer: answers[index] }),
-        });
-        if (result.question_id !== questions[index].id || !["automatic", "self_review"].includes(result.grading_mode)
-            || result.grading_mode === "automatic" && typeof result.correct !== "boolean") throw new Error("判分数据异常，请重试。");
-        results[index] = result;
+        results[index] = await grade(index);
+        savePractice();
       }
+      completed = true;
+      savePractice();
       find("error").textContent = "";
       showResults();
     } catch (error) {
@@ -428,7 +534,9 @@
   find("next").addEventListener("click", () => { if (!busy) openQuestion(current + 1); });
   function capture(event) {
     if (locked || busy || results[current] || event.target.name !== "answer") return;
+    if (answers[current] === event.target.value) return;
     answers[current] = event.target.value;
+    savePractice();
     find("error").textContent = "";
     updateProgress();
   }
@@ -437,14 +545,13 @@
   find("check").addEventListener("click", checkCurrent);
   function returnToChapters() {
     if (busy) return;
-    if (!find("practice").hidden && answers.some(answered) &&
-        !window.confirm("返回将结束本次练习，确定继续吗？")) return;
-    const reload = Boolean(point || pointChapter);
+    const reload = Boolean(point || pointChapter || !chapters.length);
     point = "";
     pointChapter = "";
     chapterSearch = "";
     find("chapter-search").value = "";
     activeChapter = null;
+    record = null;
     if (!keepTypeAcrossChapters) kind = "all";
     history.replaceState(null, "", keepTypeAcrossChapters ? "/quiz?type=" + kind : "/quiz");
     document.dispatchEvent(new CustomEvent("study:scope", { detail: { chapter: "", point: "" } }));
@@ -471,5 +578,9 @@
     if (!busy) renderChapters();
   });
   find("reload").addEventListener("click", loadChapters);
-  loadChapters();
+  find("open-history").addEventListener("click", () => openHistory());
+  find("reload-history").addEventListener("click", () => openHistory());
+  if (params.has("attempt")) restoreAttempt(params.get("attempt"));
+  else if (params.has("history")) openHistory();
+  else loadChapters();
 })();

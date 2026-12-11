@@ -76,6 +76,20 @@ def test_a5_submit_correct(client, app):
     assert d['knowledge_links']
 
 
+def test_saved_question_key_is_used_when_row_number_changes(client, app):
+    with sqlite3.connect(app.config["DATABASE"]) as db:
+        qid, correct = db.execute(
+            "SELECT q.id, o.label FROM questions q JOIN options o ON o.question_id=q.id "
+            "WHERE q.ext_id='q-ch01-001' AND o.is_correct=1"
+        ).fetchone()
+    response = client.post("/quiz/api/submit", json={
+        "question_id": qid + 1, "question_key": "q-ch01-001", "answer": correct,
+    })
+    assert response.status_code == 200
+    assert response.json["question_id"] == qid
+    assert response.json["correct"] is True
+
+
 # A6：提交错误答案 → 200，correct=false，correct_option 为正确答案
 def test_a6_submit_wrong(client, app):
     with sqlite3.connect(app.config['DATABASE']) as db:

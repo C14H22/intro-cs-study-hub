@@ -5,10 +5,13 @@
 <div class="study-landing">
   <header class="study-landing-header">
     <a class="site-brand" href="{{ url_for('home') }}" aria-label="CS Study 欢迎页">CS Study<span class="brand-period">.</span></a>
-    <form action="{{ url_for('account.logout') }}" method="post">
-      <input type="hidden" name="csrf_token" value="{{ session['account_csrf'] }}">
-      <button class="button compact" type="submit">退出登录</button>
-    </form>
+    <div class="heading-actions">
+      <a class="button compact" href="{{ url_for('quiz', history=1) }}">做题记录</a>
+      <form action="{{ url_for('account.logout') }}" method="post">
+        <input type="hidden" name="csrf_token" value="{{ session['account_csrf'] }}">
+        <button class="button compact" type="submit">退出登录</button>
+      </form>
+    </div>
   </header>
   <main id="main-content" class="study-landing-main">
     <div class="study-intro-row">

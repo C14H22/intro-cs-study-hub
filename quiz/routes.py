@@ -101,7 +101,7 @@ def chapter_questions(code):
         if point and point not in knowledge_ids_for(code, q["ext_id"], meta):
             continue
         opts = db.execute("SELECT label,text FROM options WHERE question_id=? ORDER BY order_no,id", (q["id"],)).fetchall()
-        questions.append({"id": q["id"], "stem": q["stem"], "qtype": q["qtype"], "type_title": TYPES[q["qtype"]],
+        questions.append({"id": q["id"], "question_key": q["ext_id"], "stem": q["stem"], "qtype": q["qtype"], "type_title": TYPES[q["qtype"]],
                           "options": [dict(o) for o in opts], "grading_mode": meta.get("grading_mode", "automatic"),
                           "prompt_images": asset_urls(meta.get("prompt_images", [])), "show_original": meta.get("show_original", False),
                           "context_images": asset_urls(meta.get("context_images", [])),
@@ -117,8 +117,11 @@ def submit():
     if not isinstance(data, dict):
         return error_response("bad_request", "请求体必须是合法 JSON 对象", 400)
     qid = data.get("question_id")
+    question_key = data.get("question_key")
     if "question_id" in data and (not isinstance(qid, int) or isinstance(qid, bool) or qid <= 0):
         return error_response("invalid_question", "question_id 必须是正整数", 400)
+    if "question_key" in data and (not isinstance(question_key, str) or not question_key):
+        return error_response("invalid_question", "题目编号无效", 400)
     raw = data.get("option", data.get("answer"))
     if raw is None or isinstance(raw, str) and not raw.strip():
         return error_response("empty_answer", "答案不能为空", 400)
@@ -126,16 +129,20 @@ def submit():
         return error_response("bad_request", "答案必须是字符串", 400)
     if len(raw) > 20000:
         return error_response("bad_request", "答案请控制在 20000 字以内", 400)
-    if qid is None:
+    if qid is None and question_key is None:
         return error_response("invalid_question", "question_id 必须是正整数", 400)
     db = get_db()
+    lookup = "q.id=?" if question_key is None else "q.ext_id=?"
     q = db.execute(
         "SELECT q.*,c.code AS chapter_code,kp.code AS kp_code,kp.title AS kp_title,d.reference_answer,d.metadata_json "
         "FROM questions q JOIN chapters c ON c.id=q.chapter_id "
-        "LEFT JOIN knowledge_points kp ON kp.id=q.kp_id LEFT JOIN question_details d ON d.question_id=q.id WHERE q.id=?", (qid,)
+        "LEFT JOIN knowledge_points kp ON kp.id=q.kp_id LEFT JOIN question_details d ON d.question_id=q.id "
+        "WHERE " + lookup,
+        (question_key if question_key is not None else qid,),
     ).fetchone()
     if q is None:
-        return error_response("invalid_question", f"题号不存在: {qid}", 404)
+        return error_response("invalid_question", f"题号不存在: {question_key or qid}", 404)
+    qid = q["id"]
     meta = metadata(q)
     mode = meta.get("grading_mode", "automatic" if q["qtype"] in {"single", "matching"} else "self_review")
     choice = q["qtype"] in {"single", "matching"}
@@ -153,7 +160,7 @@ def submit():
         db.rollback()
         return error_response("storage_error", "作答记录暂未保存，请稍后重试。", 503)
     reference = q["reference_answer"] or next((o["text"] for o in opts if o["is_correct"]), "")
-    return jsonify({"question_id": qid, "submission_id": submission_id, "grading_mode": mode, "correct": correct,
+    return jsonify({"question_id": qid, "question_key": q["ext_id"], "submission_id": submission_id, "grading_mode": mode, "correct": correct,
                     "correct_option": correct_option, "reference_answer": reference, "explanation": q["explanation"],
                     "review_notes": meta.get("review_notes", ""), "answer_images": asset_urls(meta.get("answer_images", [])),
                     "knowledge_point": {"code": q["kp_code"], "title": q["kp_title"]} if q["kp_code"] else None,
