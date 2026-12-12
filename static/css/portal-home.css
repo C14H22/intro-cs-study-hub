@@ -368,7 +368,7 @@
 .home-recent .recent-list { margin-top: 4px; }
 
 /* ---------- 公告 ---------- */
-.home-notice { padding: 0; overflow: hidden; }
+.home-notice { padding: 0; overflow: hidden; border-color: var(--gold-line); }
 .home-notice__head {
   display: flex;
   align-items: center;
@@ -471,7 +471,8 @@
 }
 .calendar-mini__weekdays span {
   text-align: center;
-  font-size: .68rem;
+  font-size: .72rem;
+  font-weight: 700;
   color: var(--muted-2);
   padding-bottom: 2px;
 }
@@ -481,8 +482,11 @@
   place-items: center;
   aspect-ratio: 1;
   border-radius: var(--r-xs);
-  font-size: .74rem;
-  font-family: var(--font-num);
+  font-family: var(--font);
+  font-variant-numeric: tabular-nums;
+  font-size: .8rem;
+  font-weight: 700;
+  line-height: 1.2;
   color: var(--ink-2);
   transition: background var(--t-fast), color var(--t-fast);
 }
@@ -532,6 +536,12 @@
   box-shadow: 0 0 0 1px var(--line);
 }
 .streak__icon .icon { width: 15px; height: 15px; }
+.calendar-mini__head .num,
+.streak strong,
+.wrong-summary strong {
+  font-family: var(--font);
+  font-variant-numeric: tabular-nums;
+}
 .streak strong { font-size: 1.06rem; line-height: 1.1; display: block; }
 .streak span { font-size: .7rem; }
 
@@ -565,9 +575,9 @@
 .event-item__body strong { font-size: .87rem; line-height: 1.45; }
 .event-item__body span { font-size: .74rem; }
 
-/* 错题本强调卡 */
+/* 错题本与课程公告采用略深的外边框，保留白底 */
 .side-block--accent {
-  background: linear-gradient(160deg, #fff 0%, var(--gold-soft) 100%);
+  background: var(--panel);
   border-color: var(--gold-line);
 }
 .side-block--accent .side-block__head h2::before { background: var(--gold); }
