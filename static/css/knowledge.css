@@ -84,26 +84,9 @@
   border-radius: var(--r-sm);
   background: var(--paper);
   overflow: hidden;
-  transition: border-color var(--t-fast), transform var(--t-fast) var(--ease), box-shadow var(--t-fast);
+  transition: border-color var(--t-fast);
 }
-/* 左侧竖条：hover 时从灰变蓝并拉长 */
-.knowledge-card::before {
-  content: "";
-  position: absolute;
-  left: 0;
-  top: 14px;
-  bottom: 14px;
-  width: 3px;
-  border-radius: 0 2px 2px 0;
-  background: var(--line);
-  transition: background var(--t), top var(--t), bottom var(--t);
-}
-.knowledge-card:hover {
-  border-color: var(--brand-line);
-  transform: translateY(-2px);
-  box-shadow: var(--sh-2);
-}
-.knowledge-card:hover::before { background: var(--brand); top: 0; bottom: 0; }
+.knowledge-card:is(:hover,:active,:focus-visible) { border-color: var(--blue); }
 
 .knowledge-card__head { display: grid; gap: 3px; }
 .knowledge-card__chapter {
@@ -120,7 +103,6 @@
   line-height: 1.42;
   color: var(--ink);
 }
-.knowledge-card:hover .knowledge-card__title { color: var(--brand); }
 .knowledge-card__concept {
   display: -webkit-box;
   -webkit-line-clamp: 2;

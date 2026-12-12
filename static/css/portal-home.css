@@ -265,44 +265,29 @@
   position: relative;
   display: grid;
   align-content: start;
-  gap: 7px;
-  padding: 18px 18px 16px;
+  gap: 8px;
+  padding: 22px 22px 18px;
   border: 1px solid var(--line);
-  border-radius: var(--r-sm);
-  background: var(--paper);
+  border-radius: var(--radius);
+  background: var(--panel);
   overflow: hidden;
-  transition: border-color var(--t-fast), background var(--t-fast), transform var(--t-fast) var(--ease);
+  transition: border-color var(--t-fast);
 }
-/* 左侧品牌细线，hover 时展开成蓝条 */
-.chapter-tile::before {
-  content: "";
-  position: absolute;
-  left: 0;
-  top: 0;
-  bottom: 0;
-  width: 3px;
-  background: var(--brand);
-  transform: scaleY(0);
-  transform-origin: top;
-  transition: transform var(--t) var(--ease);
+.chapter-tile:is(:hover,:active,:focus-visible) {
+  border-color: var(--blue);
 }
-.chapter-tile:hover {
-  border-color: var(--brand-line);
-  background: var(--brand-soft);
-  transform: translateY(-2px);
-}
-.chapter-tile:hover::before { transform: scaleY(1); }
 
 .chapter-tile__no {
-  font-size: .72rem;
-  font-weight: 700;
-  letter-spacing: .1em;
-  text-transform: uppercase;
+  font-family: var(--font);
+  font-variant-numeric: tabular-nums;
+  font-size: .8rem;
+  font-weight: 600;
+  letter-spacing: .04em;
   color: var(--gold);
 }
 .chapter-tile__title {
-  font-family: var(--font-serif);
-  font-size: .98rem;
+  font-family: var(--font);
+  font-size: 1.1rem;
   font-weight: 700;
   line-height: 1.45;
   color: var(--ink);
@@ -311,7 +296,7 @@
   -webkit-box-orient: vertical;
   overflow: hidden;
 }
-.chapter-tile__meta { font-size: .77rem; color: var(--muted); }
+.chapter-tile__meta { font-size: .875rem; color: var(--muted); }
 .chapter-tile__bar {
   display: block;
   height: 3px;
@@ -327,6 +312,30 @@
   border-radius: inherit;
 }
 
+/* ---------- 交流区快捷发帖 ---------- */
+.home-post-form {
+  gap: 10px;
+  min-width: 0;
+}
+.home-post-form__note { font-size: .85rem; color: var(--muted); }
+.home-post-form .field__input {
+  border-radius: var(--radius);
+  background: var(--panel);
+}
+.home-post-form .field__input--area { min-height: 84px; }
+.home-post-form__footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px;
+  font-size: .76rem;
+  color: var(--muted);
+}
+.home-post-form + .mini-posts {
+  margin-top: 16px;
+  border-top: 1px solid var(--line);
+}
 /* ---------- 交流区列表 ---------- */
 .mini-posts { display: grid; }
 .mini-posts li {

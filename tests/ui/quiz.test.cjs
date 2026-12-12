@@ -3,13 +3,19 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 const { JSDOM } = require('jsdom');
+const { execFileSync } = require('node:child_process');
 const root = path.resolve(__dirname, '../..');
 const source = fs.readFileSync(path.join(root, 'static/js/quiz.js'), 'utf8');
-const template = fs.readFileSync(path.join(root, 'templates/quiz.html'), 'utf8');
+const template = execFileSync(process.env.PYTHON || 'python3', ['-c', [
+  'from app import app',
+  'client = app.test_client()',
+  "with client.session_transaction() as session: session.update(account_name='test-student', account_csrf='test-token')",
+  "print(client.get('/quiz').get_data(as_text=True))",
+].join('\n')], { cwd: root, encoding: 'utf8', env: { ...process.env, PYTHONDONTWRITEBYTECODE: '1' } });
 const tick = () => new Promise((resolve) => setImmediate(resolve));
 
 async function start(kind = 'single', search = null) {
-  const dom = new JSDOM('<!doctype html><html><body>' + template + '</body></html>', {
+  const dom = new JSDOM(template, {
     url: 'http://localhost/quiz?' + (search ?? ('chapter_id=ch01&type=' + kind)),
     runScripts: 'outside-only',
   });
@@ -243,7 +249,7 @@ test('wrong-question entry preserves its exact scope across types and clears it 
 });
 
 test('saving an answer sends the current page session token',async()=>{
-  const ui=await start();const token=ui.doc.createElement('meta');token.name='csrf-token';token.content='page-session-token';ui.doc.head.append(token);
+  const ui=await start();ui.doc.querySelector('meta[name=csrf-token]').content='page-session-token';
   const radio=ui.doc.querySelector('input[value=A]');radio.checked=true;radio.dispatchEvent(new ui.window.Event('change',{bubbles:true}));
   ui.doc.querySelector('#quiz-check').click();await tick();await tick();
   assert.equal(ui.calls.find(c=>c.endpoint==='/quiz/api/submit').headers['X-CSRF-Token'],'page-session-token');

@@ -81,26 +81,9 @@
   border: 1px solid var(--line);
   border-radius: var(--r-sm);
   background: var(--canvas);
-  transition: background var(--t-fast), border-color var(--t-fast), transform var(--t-fast) var(--ease);
+  transition: border-color var(--t-fast);
 }
-.board-card:hover {
-  background: var(--paper);
-  border-color: var(--brand-line);
-  transform: translateY(-2px);
-}
-.board-card::after {
-  content: "";
-  position: absolute;
-  left: 18px;
-  right: 18px;
-  bottom: 0;
-  height: 2px;
-  background: var(--brand);
-  transform: scaleX(0);
-  transform-origin: left;
-  transition: transform var(--t) var(--ease);
-}
-.board-card:hover::after { transform: scaleX(1); }
+.board-card:is(:hover,:active,:focus-visible) { border-color: var(--blue); }
 
 .board-card__head {
   display: flex;
@@ -114,7 +97,6 @@
   font-weight: 700;
   color: var(--ink);
 }
-.board-card:hover .board-card__head strong { color: var(--brand); }
 .board-card__desc {
   font-size: .81rem;
   line-height: 1.68;

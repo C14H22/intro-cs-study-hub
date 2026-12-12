@@ -81,6 +81,10 @@ def _recent_posts(limit: int = 5) -> list[dict]:
 def study_home():
     data = stats.collect()
     events = _events()
+    lobby = get_db().execute(
+        "SELECT slug, is_locked FROM boards WHERE kind='lobby' AND is_archived=0 "
+        "ORDER BY sort_order, id LIMIT 1"
+    ).fetchone()
     return render_template(
         "study.html",
         nickname=(current_user() or {}).get("display_name") or session.get("account_nickname") or session.get("account_name"),
@@ -91,6 +95,7 @@ def study_home():
         calendar=stats.calendar_month(date.today().year, date.today().month, events),
         chapter_cards=_chapter_cards()[:4],
         recent_posts=_recent_posts(),
+        lobby=lobby,
         user=current_user(),
         nav=NAV,
     )
