@@ -20,7 +20,7 @@
 }
 .calendar-head h2 {
   font-size: 1.16rem;
-  font-family: var(--font-serif);
+  font-family: var(--font);
   font-variant-numeric: tabular-nums;
 }
 .calendar-head__nav {
@@ -86,7 +86,8 @@
 .calendar-day--empty:hover { background: transparent; border-color: transparent; }
 
 .calendar-day__num {
-  font-family: var(--font-num);
+  font-family: var(--font);
+  font-variant-numeric: tabular-nums;
   font-size: .8rem;
   font-weight: 700;
   color: var(--ink-2);
@@ -170,7 +171,7 @@
   border: 1px solid var(--line);
 }
 .event-item__date strong {
-  font-family: var(--font-serif);
+  font-family: var(--font);
   font-size: 1.22rem;
   font-weight: 900;
   line-height: 1.1;
