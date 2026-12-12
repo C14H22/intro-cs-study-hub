@@ -63,7 +63,7 @@
       <div class="chapter-strip">
         {% for chapter in data.chapters[:6] %}
         <a class="chapter-tile" href="{{ url_for('learning.chapter', chapter_id=chapter.id) }}">
-          <span class="chapter-tile__no num">{% if chapter.number == '补充' %}补充{% else %}第 {{ chapter.number }} 章{% endif %}</span>
+          <span class="chapter-tile__no">{{ '补充专题' if chapter.id == 'tb12' else '第 ' ~ chapter.id[2:] ~ ' 章' }}</span>
           <strong class="chapter-tile__title">{{ chapter.title }}</strong>
           <span class="chapter-tile__meta">{{ chapter.point_total }} 个知识点 · {{ chapter.question_total }} 题</span>
           <span class="chapter-tile__bar"><i style="width: {{ chapter.progress }}%"></i></span>
@@ -80,6 +80,29 @@
         </div>
         <a class="section-head__link" href="{{ url_for('community.index') }}">进入交流区 →</a>
       </div>
+      {% if lobby and not lobby.is_locked and user %}
+      <form id="home-post-form" class="stack-form home-post-form" method="post" action="{{ url_for('community.create_post', slug=lobby.slug) }}">
+        <input type="hidden" name="csrf_token" value="{{ session.get('account_csrf', '') }}">
+        <p class="home-post-form__note">{{ '发个新帖' if recent_posts else '还没有帖子，来发第一条吧。' }}</p>
+        <label class="field">
+          <span class="visually-hidden">帖子标题</span>
+          <input class="field__input" name="title" type="text" required minlength="4" maxlength="80" placeholder="帖子标题（4–80 字）">
+        </label>
+        <label class="field">
+          <span class="visually-hidden">帖子正文（选填）</span>
+          <textarea class="field__input field__input--area" name="body" rows="3" maxlength="8000" placeholder="分享你的问题、思路或学习经验（选填）"></textarea>
+        </label>
+        <div class="home-post-form__footer">
+          <span>发布至公共大区 · 所有同学可见</span>
+          <button class="btn btn--primary btn--sm" type="submit">发布帖子</button>
+        </div>
+      </form>
+      {% elif not lobby or lobby.is_locked %}
+      <p class="empty">公共大区暂时不能发帖。</p>
+      {% elif not user %}
+      <p class="empty">请先<a href="{{ url_for('account.login') }}">登录</a>，再发布帖子。</p>
+      {% endif %}
+      {% if recent_posts %}
       <ul class="mini-posts">
         {% for post in recent_posts %}
         <li>
@@ -89,10 +112,9 @@
           </a>
           <span class="tiny muted">{{ post.author or '匿名' }} · {{ post.reply_count }} 回复</span>
         </li>
-        {% else %}
-        <li class="empty">还没有帖子，来发第一条吧。</li>
         {% endfor %}
       </ul>
+      {% endif %}
     </section>
 
     {% include '_recent_learning.html' %}

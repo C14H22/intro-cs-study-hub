@@ -15,14 +15,14 @@
   align-content: start;
   gap: 6px;
   padding: 20px 22px;
-  border-radius: var(--r-sm);
+  border-radius: var(--radius);
   background: var(--paper);
   border: 1px solid var(--line);
   min-height: 176px;
   overflow: hidden;
-  transition: border-color var(--t-fast), transform var(--t-fast) var(--ease);
+  transition: border-color var(--t-fast);
 }
-.stat-card:hover { border-color: var(--brand-line); transform: translateY(-2px); }
+.stat-card:hover { border-color: var(--brand-line); }
 /* 顶部一条细色带，区分四张卡 */
 .stat-card::before {
   content: "";
@@ -45,9 +45,9 @@
   color: var(--muted);
 }
 .stat-card__value {
-  font-family: var(--font-serif);
+  font-family: var(--font);
   font-size: 2.3rem;
-  font-weight: 900;
+  font-weight: 700;
   letter-spacing: -.02em;
   line-height: 1.05;
   color: var(--ink);
@@ -93,20 +93,19 @@
   justify-items: center;
   align-content: center;
   gap: 12px;
-  background: linear-gradient(165deg, var(--brand-deep) 0%, var(--brand) 100%);
-  border-color: var(--brand-deep);
+  background: var(--panel);
+  border-color: var(--brand-line);
 }
 .stat-card--ring::before { display: none; }
 .ring { position: relative; width: 120px; height: 120px; }
 .ring svg { width: 100%; height: 100%; transform: rotate(-90deg); }
-.ring__track { fill: none; stroke: rgba(255, 255, 255, .18); stroke-width: 8; }
+.ring__track { fill: none; stroke: var(--soft); stroke-width: 8; }
 .ring__bar {
   fill: none;
-  stroke: var(--gold-bright);
+  stroke: var(--blue);
   stroke-width: 8;
   stroke-linecap: round;
   transition: stroke-dasharray 1.1s var(--ease);
-  filter: drop-shadow(0 0 6px rgba(232, 179, 61, .45));
 }
 .ring__label {
   position: absolute;
@@ -114,17 +113,17 @@
   display: grid;
   place-content: center;
   text-align: center;
-  color: #fff;
+  color: var(--ink);
 }
 .ring__label strong {
-  font-family: var(--font-serif);
+  font-family: var(--font);
   font-size: 1.62rem;
   letter-spacing: -.02em;
   line-height: 1.1;
 }
-.ring__label span { font-size: .7rem; color: rgba(255, 255, 255, .7); }
-.stat-card--ring .stat-card__foot { color: rgba(255, 255, 255, .68); margin-top: 0; }
-.stat-card--ring .stat-card__foot strong { color: #fff; }
+.ring__label span { font-size: .7rem; color: var(--muted); }
+.stat-card--ring .stat-card__foot { color: var(--muted); margin-top: 0; }
+.stat-card--ring .stat-card__foot strong { color: var(--ink); }
 
 /* 状态点 */
 .dot {
@@ -215,14 +214,14 @@
   justify-items: center;
   gap: 3px;
   padding: 14px 6px;
-  border-radius: var(--r-sm);
+  border-radius: var(--radius);
   background: var(--canvas);
   border: 1px solid var(--line);
 }
 .wrong-grid strong {
-  font-family: var(--font-serif);
+  font-family: var(--font);
   font-size: 1.4rem;
-  font-weight: 900;
+  font-weight: 700;
   line-height: 1;
 }
 .wrong-grid div:first-child strong { color: var(--rose); }

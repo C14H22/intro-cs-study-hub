@@ -21,22 +21,22 @@
   --violet: #5b52b8;
   --violet-soft: #eceafb;
 
-  /* ---- 中性色：暖纸底，避免冷灰 ---- */
+  /* ---- 中性色：浅蓝灰和白色 ---- */
   --ink: #101f2e;
   --ink-2: #33475c;
   --muted: #5f7288;
   --muted-2: #8b9aab;
-  --line: #e5e0d4;
-  --line-strong: #d3ccbb;
+  --line: #dce3ec;
+  --line-strong: #c7d3e1;
   --paper: #ffffff;
-  --canvas: #f7f5f0;
-  --canvas-2: #efebe2;
+  --canvas: #f6f8fb;
+  --canvas-2: #e8edf4;
 
   /* ---- 形状：学术刊物式的克制圆角 ---- */
   --r-xs: 2px;
-  --r-sm: 3px;
+  --r-sm: 10px;
   --r-md: 4px;
-  --r-lg: 6px;
+  --r-lg: 10px;
   --r-xl: 10px;
   --r-pill: 999px;
 

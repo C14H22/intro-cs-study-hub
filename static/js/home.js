@@ -1,7 +1,7 @@
 (() => {
   function initJelly(hero) {
   if (hero.dataset.jellyReady === 'true') return;
-  const canvas = hero.querySelector('canvas');
+  const canvas = hero.querySelector('.jelly-water') || hero.querySelector('canvas');
   const ctx = canvas.getContext('2d');
   if (!ctx) return;
   hero.dataset.jellyReady = 'true';

@@ -34,12 +34,14 @@ test('saved theme and sidebar width are restored before deferred initialization'
 });
 
 test('workspace entry styles load in the head and related knowledge pages keep the campus heading',()=>{
-  for(const route of ['/chapters','/slides','/quiz','/map','/knowledge']){
+  for(const route of ['/chapters','/slides','/quiz','/map','/knowledge','/overview']){
     const ui=start(route);
     assert.equal(ui.doc.body.querySelectorAll('link[rel=stylesheet]').length,0,route);
     assert.ok(ui.doc.head.querySelector('link[rel=stylesheet][href$="tutor.css"]'),route);
     if(route==='/quiz') assert.ok(ui.doc.head.querySelector('link[href$="quiz.css"]'));
-    if(route==='/map'||route==='/knowledge') assert.match(ui.doc.querySelector('.learning-page>.page-banner').getAttribute('style'),/band-plaza.jpg/);
+    const banner=ui.doc.querySelector('.page-banner--compact');
+    assert.ok(banner?.querySelector('.page-banner__copy > h1.page-banner__title'),route);
+    if(route!=='/overview') assert.match(banner.getAttribute('style'),/band-plaza.jpg/);
     ui.dom.window.close();
   }
 });
@@ -115,7 +117,11 @@ test('welcome page offers a single start action and its pixel mascot follows a m
   assert.equal(doc.querySelector('.jelly-login').getAttribute('href'), '/login');
   assert.equal(doc.querySelector('.study-module-grid'), null);
   const hero = doc.querySelector('.jelly-hero');
-  const canvas = hero.querySelector('canvas');
+  const canvas = hero.querySelector('.jelly-water');
+  const campus = hero.querySelector('.jelly-campus');
+  assert.equal(campus.tagName, 'IMG');
+  assert.match(campus.getAttribute('src'), /band-plaza\.jpg$/);
+  assert.equal(campus.getAttribute('aria-hidden'), 'true');
   hero.getBoundingClientRect = () => ({ width: 1200, height: 680, top: 0, left: 0 });
   const eyePositions = [];
   const ctx = {

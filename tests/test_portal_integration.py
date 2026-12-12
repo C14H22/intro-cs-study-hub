@@ -162,6 +162,26 @@ def test_account_community_admin_and_csrf(integrated):
     assert '课程考试' in bob.get('/calendar?month=2027-01').get_data(as_text=True)
 
 
+def test_study_home_can_publish_to_public_lobby(integrated):
+    client = register(integrated, 'alice')
+    page = client.get('/study').get_data(as_text=True)
+    assert 'id="home-post-form"' in page
+    assert 'action="/community/b/lobby/posts"' in page
+    assert 'name="title"' in page and 'name="body"' in page
+    token = csrf(client)
+    assert client.post('/community/b/lobby/posts', data={'title': '首页发帖验证'}).status_code == 403
+    created = client.post('/community/b/lobby/posts', data={
+        'csrf_token': token, 'title': '首页发帖验证', 'body': '这是隔离测试数据库中的帖子'
+    })
+    assert created.status_code == 302
+    assert '首页发帖验证' in client.get(created.location).get_data(as_text=True)
+    assert '首页发帖验证' in client.get('/study').get_data(as_text=True)
+    with sqlite3.connect(integrated.config['PORTAL_DATABASE']) as db:
+        db.execute("UPDATE boards SET is_locked=1 WHERE slug='lobby'")
+    locked = client.get('/study').get_data(as_text=True)
+    assert 'id="home-post-form"' not in locked and '公共大区暂时不能发帖' in locked
+
+
 def test_shared_routes_keep_workspace_and_tutor(integrated):
     client=register(integrated,'alice')
     for route in ['/study','/overview','/wrongbook','/community','/calendar','/map','/knowledge?q=补码','/chapters','/chapters/ch01','/slides/ch01?knowledge_id=ch01-k04&page=52','/quiz?chapter_id=ch01&type=all']:

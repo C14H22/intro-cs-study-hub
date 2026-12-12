@@ -4,7 +4,9 @@
 {% block content %}
 <script src="{{ url_for('static', filename='js/quiz.js') }}" defer></script>
 <section class="quiz-page" data-quiz-view="chapters" data-chapters-url="{{ url_for('quiz.list_chapters') }}" data-submit-url="{{ url_for('quiz.submit') }}" data-review-url="{{ url_for('quiz.self_review') }}">
-  <header class="page-heading quiz-heading"><div><p class="eyebrow" id="quiz-page-context">题库刷题</p><h1 id="quiz-page-title" tabindex="-1">选择要练习的章节</h1></div></header>
+  {% from '_banner.html' import page_banner %}
+  {{ page_banner('选择要练习的章节', eyebrow='题库刷题', image='band-plaza.jpg', compact=True,
+                 title_id='quiz-page-title', eyebrow_id='quiz-page-context') }}
   <noscript><p>请启用 JavaScript 后刷新页面。</p></noscript>
   <section id="quiz-chapters" aria-labelledby="quiz-chapters-title">
     <div id="quiz-filter" class="quiz-filter" hidden><span id="quiz-filter-text"></span><button id="quiz-clear-filter" type="button">全部章节与知识点</button></div>

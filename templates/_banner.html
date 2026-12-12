@@ -10,7 +10,7 @@
    图片来自 static/img/hero/，改图只改这里的文件名。
    ============================================================ #}
 
-{% macro page_banner(title, eyebrow='', lead='', image='', tone='brand', compact=False) %}
+{% macro page_banner(title, eyebrow='', lead='', image='', tone='brand', compact=False, title_id='', eyebrow_id='') %}
 <section class="page-banner page-banner--{{ tone }}{% if compact %} page-banner--compact{% endif %}"
          {%- if image %} style="--banner-image: url('{{ url_for('static', filename='img/hero/' ~ image) }}')"{% endif %}
          data-reveal>
@@ -19,8 +19,8 @@
   <div class="page-banner__grain" aria-hidden="true"></div>
   <div class="page-banner__inner">
     <div class="page-banner__copy">
-      {% if eyebrow %}<p class="page-banner__eyebrow">{{ eyebrow }}</p>{% endif %}
-      <h1 class="page-banner__title">{{ title }}</h1>
+      {% if eyebrow %}<p class="page-banner__eyebrow"{% if eyebrow_id %} id="{{ eyebrow_id }}"{% endif %}>{{ eyebrow }}</p>{% endif %}
+      <h1 class="page-banner__title"{% if title_id %} id="{{ title_id }}" tabindex="-1"{% endif %}>{{ title }}</h1>
       {% if lead %}<p class="page-banner__lead">{{ lead }}</p>{% endif %}
     </div>
     {% if caller is defined %}
