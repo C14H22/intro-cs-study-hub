@@ -1,4 +1,7 @@
 <script src="{{ url_for('static', filename='js/home.js') }}" defer></script>
+{% if config.WORKERS_AI_ENABLED %}
+<script src="{{ url_for('static', filename='vendor/tutor-format/format.min.js') }}" defer></script>
+{% endif %}
 <script src="{{ url_for('static', filename='js/tutor.js') }}" defer></script>
 <div class="study-tutor" data-tutor-url="{{ url_for('tutor.ask') }}" data-csrf="{{ session.get('account_csrf', '') }}"
      data-ai="{{ 'true' if config.WORKERS_AI_ENABLED else 'false' }}">

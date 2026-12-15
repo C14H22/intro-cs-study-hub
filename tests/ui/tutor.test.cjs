@@ -37,3 +37,84 @@ test('dragging moves and remembers the assistant, stays in bounds, and does not 
  const box=widget.getBoundingClientRect();assert.ok(box.left>=12 && box.right<=348);assert.ok(box.top>=12 && box.bottom<=468);
  window.close();
 });
+
+
+test('cloud replies render Markdown and math while questions and material replies stay plain', async () => {
+  const rendered = execFileSync(process.env.PYTHON || 'python3', ['-c', [
+    'from app import app',
+    'app.config["WORKERS_AI_ENABLED"] = True',
+    'client = app.test_client()',
+    "with client.session_transaction() as session: session.update(account_name='test-student', account_csrf='test-token')",
+    "print(client.get('/study').get_data(as_text=True))",
+  ].join('\n')], {cwd: root, encoding: 'utf8', env: {...process.env, PYTHONUTF8: '1'}});
+  const dom = new JSDOM(rendered, {url: 'http://localhost/study', runScripts: 'outside-only'});
+  const {window} = dom;
+  const doc = window.document;
+  try {
+    const scripts = Array.from(doc.querySelectorAll('script[src]'), script => script.getAttribute('src'));
+    const renderer = '/static/vendor/tutor-format/format.min.js';
+    const assistant = '/static/js/tutor.js';
+    assert.ok(scripts.includes(renderer) && scripts.indexOf(renderer) < scripts.indexOf(assistant));
+    assert.ok(doc.querySelector('link[href="/static/vendor/tutor-format/katex.min.css"]'));
+
+    const fence = String.fromCharCode(96).repeat(3);
+    const answer = [
+      '## 补码',
+      '',
+      '- **最高位**与 $2^{n-1}$',
+      '- 行内公式 \\(x_1\\)',
+      '',
+      '\\[\\frac{1}{2}\\]',
+      '',
+      '$$x^2+y^2=r^2$$',
+      '',
+      fence + 'text',
+      '**保持原样** $literal$',
+      fence,
+      '',
+      '| 位数 | 范围 |',
+      '| --- | --- |',
+      '| 8 | 有符号 |',
+      '',
+      '<b>原始标签</b>',
+      '',
+      '![示意图](https://example.test/diagram.png)',
+    ].join('\n');
+    let reply = {mode: 'ai', answer, sources: [{title: '站内知识点', url: '/chapters/ch01#bin'}]};
+    window.fetch = async () => ({ok: true, json: async () => reply});
+    for (const src of [renderer, assistant]) {
+      window.eval(fs.readFileSync(path.join(root, src.slice(1)), 'utf8'));
+    }
+
+    const submit = async question => {
+      const form = doc.querySelector('.tutor-form');
+      form.querySelector('textarea').value = question;
+      form.dispatchEvent(new window.Event('submit', {cancelable: true}));
+      await new Promise(resolve => setImmediate(resolve));
+    };
+    const question = '**我输入的文字** $x$';
+    await submit(question);
+
+    const own = doc.querySelector('.tutor-message-own');
+    assert.equal(own.textContent, question);
+    assert.equal(own.querySelector('strong, .katex'), null);
+    const rich = doc.querySelector('.tutor-rich');
+    assert.equal(rich.querySelector('h2').textContent, '补码');
+    assert.equal(rich.querySelector('li strong').textContent, '最高位');
+    assert.equal(rich.querySelectorAll('.katex').length, 4);
+    assert.equal(rich.querySelectorAll('.katex-display').length, 2);
+    assert.match(rich.querySelector('pre code').textContent, /\*\*保持原样\*\* \$literal\$/);
+    assert.ok(rich.querySelector('.tutor-table-scroll table'));
+    assert.ok(rich.textContent.includes('<b>原始标签</b>'));
+    assert.equal(rich.querySelector('b, img'), null);
+    assert.equal(doc.querySelector('.tutor-sources a').getAttribute('href'), '/chapters/ch01#bin');
+
+    reply = {mode: 'material', answer: '保留原文 **资料** $x$', sources: []};
+    await submit('查资料');
+    const messages = doc.querySelectorAll('.tutor-message');
+    assert.equal(messages[messages.length - 1].textContent, reply.answer);
+    assert.equal(doc.querySelectorAll('.tutor-rich').length, 1);
+  } finally {
+    window.close();
+  }
+});

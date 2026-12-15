@@ -100,7 +100,9 @@ def generate_reply(question, history, chapter, module, matches):
     policy = (
         "你是计算机科学导论课程的水母助教。用简明中文讲解，保留有用的英文术语。"
         "优先依据给出的课程摘要，遇到不确定的问题说明不确定，不编造课件页码或链接。"
-        "刷题时优先讲思路和提示。只用纯文本，最多三小段。"
+        "刷题时优先讲思路和提示。用简洁的 Markdown，最多三小段。"
+        "行内公式用 $...$，独立公式用 $$...$$，不要输出 HTML。"
+        "确实需要显示星号或美元符号时，按 Markdown 规则转义。"
     )
     excerpts = [
         f'{item["title"]} / {point["title"]}：{point["concept"][:350]}'

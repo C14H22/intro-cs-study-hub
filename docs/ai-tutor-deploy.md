@@ -2,6 +2,10 @@
 
 同学登录后，可以在知识点、课件和刷题页面右下角点「可以问我问题」。助教根据当前章节和问题匹配站内知识点，并给出可打开的课程链接。云端问答暂不可用时，界面会标明资料模式。
 
+云端回复支持 Markdown 和 LaTeX。行内公式可用 $...$ 或 \(...\)，独立公式可用 $$...$$ 或 \[...\]。Flask 直接加载仓库中的渲染资源，运行网站时无需安装 Node.js 或访问公共 CDN。
+
+升级渲染依赖后，在仓库根目录运行 `npm --prefix scripts/tutor-format ci` 和 `npm --prefix scripts/tutor-format run build`，并提交生成的静态资源。
+
 ## 免费云端模型
 
 使用 Cloudflare Workers Free 上的 `@cf/zai-org/glm-4.7-flash`。根据官方规则，免费计划每天提供 10,000 Neurons，超限请求失败，额度在北京时间 08:00 重置。站内另设每人每天 20 次、全站每天 120 次云端尝试上限，避免少数账号占满额度。应用只调用这一个模型。保持 Workers Free 并避免启用付费额度，平台免费配额才是费用边界。 [Workers AI 价格](https://developers.cloudflare.com/workers-ai/platform/pricing/)
