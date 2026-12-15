@@ -16,7 +16,12 @@
   <link rel="stylesheet" href="{{ url_for('static', filename='css/app.css') }}">
   <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
   <link rel="stylesheet" href="{{ url_for('static', filename='css/integration.css') }}">
-  {% if session.get('account_name') %}<link rel="stylesheet" href="{{ url_for('static', filename='css/tutor.css') }}">{% endif %}
+  {% if session.get('account_name') %}
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/tutor.css') }}">
+  {% if config.WORKERS_AI_ENABLED %}
+  <link rel="stylesheet" href="{{ url_for('static', filename='vendor/tutor-format/katex.min.css') }}">
+  {% endif %}
+  {% endif %}
   {% if workspace_module is defined %}
   <link rel="preload" as="image" href="{{ url_for('static', filename='img/hero/band-plaza.jpg') }}">
   <link rel="preload" as="font" type="font/woff2" crossorigin href="{{ url_for('static', filename='fonts/noto-serif-sc-subset.woff2') }}">

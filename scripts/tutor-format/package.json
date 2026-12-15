@@ -1,0 +1,16 @@
+{
+  "name": "course-tutor-format",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "node build.mjs"
+  },
+  "dependencies": {
+    "@mdit/plugin-katex": "1.2.1",
+    "katex": "0.19.1",
+    "markdown-it": "15.1.0"
+  },
+  "devDependencies": {
+    "esbuild": "0.28.2"
+  }
+}

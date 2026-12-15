@@ -105,14 +105,30 @@
       : '计算机科学导论';
   }
 
-  function appendMessage(message, own, sources = []) {
+  function appendMessage(message, own, sources = [], rich = false) {
     const entry = document.createElement('div');
     entry.className = own ? 'tutor-message tutor-message-own' : 'tutor-message';
-    const text = document.createElement('p');
-    text.textContent = message;
-    entry.append(text);
+    const renderer = rich && window.StudyTutorFormat?.render;
+    let content;
+    if (renderer) {
+      try {
+        // The formatter disables raw HTML, remote images and trusted TeX commands.
+        const formatted = document.createElement('div');
+        formatted.className = 'tutor-rich';
+        formatted.innerHTML = renderer(message);
+        content = formatted;
+      } catch {
+        // A renderer failure still leaves the reply readable as text.
+      }
+    }
+    if (!content) {
+      content = document.createElement('p');
+      content.textContent = message;
+    }
+    entry.append(content);
     if (sources.length) {
       const list = document.createElement('ul');
+      list.className = 'tutor-sources';
       for (const source of sources) {
         const item = document.createElement('li');
         const link = document.createElement('a');
@@ -182,7 +198,7 @@
         throw new Error(data.error || '水母暂时无法回复，请稍后再试。');
       }
       setStatus(data.notice || '');
-      appendMessage(data.answer, false, data.sources);
+      appendMessage(data.answer, false, data.sources, data.mode === 'ai');
       if (data.mode === 'ai') {
         history = [
           ...history,

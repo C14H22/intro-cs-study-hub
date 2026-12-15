@@ -115,8 +115,40 @@
   background: var(--hover);
 }
 .tutor-message-own { margin-inline-start: auto; background: var(--soft); }
-.tutor-message p { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; }
-.tutor-message ul { margin: 8px 0 0; padding-inline-start: 17px; font-size: .8rem; }
+.tutor-message > p { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; }
+.tutor-sources { margin: 8px 0 0; padding-inline-start: 17px; font-size: .8rem; }
+
+.tutor-rich { overflow-wrap: anywhere; }
+.tutor-rich p, .tutor-rich ul, .tutor-rich ol, .tutor-rich blockquote,
+.tutor-rich pre, .tutor-table-scroll { margin: .55em 0; }
+.tutor-rich > :first-child { margin-top: 0; }
+.tutor-rich > :last-child { margin-bottom: 0; }
+.tutor-rich ul, .tutor-rich ol { padding-inline-start: 1.4em; }
+.tutor-rich ul { list-style-type: disc; }
+.tutor-rich ol { list-style-type: decimal; }
+.tutor-rich blockquote { padding-inline-start: .8em; border-inline-start: 2px solid var(--line); }
+.tutor-rich h1, .tutor-rich h2, .tutor-rich h3,
+.tutor-rich h4, .tutor-rich h5, .tutor-rich h6 {
+  margin: .65em 0 .3em;
+  font-size: 1.05em;
+  line-height: 1.4;
+}
+.tutor-rich code { padding: .12em .28em; border-radius: 4px; background: var(--soft); }
+.tutor-rich pre {
+  max-width: 100%;
+  overflow-x: auto;
+  padding: .5em .7em;
+  border-radius: 6px;
+  background: var(--soft);
+  overflow-wrap: normal;
+}
+.tutor-rich pre code { padding: 0; background: none; }
+.tutor-table-scroll, .tutor-rich .katex-display { max-width: 100%; overflow-x: auto; }
+.tutor-rich .katex-display { padding-block: .15em; text-align: start; }
+.tutor-rich .katex-display > .katex { text-align: start; }
+.tutor-rich .katex { overflow-wrap: normal; }
+.tutor-rich table { border-collapse: collapse; }
+.tutor-rich th, .tutor-rich td { padding: .25em .5em; border: 1px solid var(--line); }
 
 .tutor-status {
   margin: 0;
