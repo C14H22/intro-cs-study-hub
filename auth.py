@@ -7,7 +7,7 @@ from contextlib import closing
 from pathlib import Path
 from unicodedata import normalize
 
-from flask import Blueprint, abort, current_app, redirect, render_template, request, session, url_for
+from flask import Blueprint, abort, current_app, flash, get_flashed_messages, redirect, render_template, request, session, url_for
 from werkzeug.security import check_password_hash, generate_password_hash
 
 account = Blueprint("account", __name__)
@@ -77,6 +77,11 @@ def validate_form():
         token = session.get("account_csrf", "")
         submitted = request.form.get("csrf_token", "")
         if not token or not secrets.compare_digest(token.encode(), submitted.encode()):
+            if request.endpoint in {"account.login", "account.register"}:
+                if session.get("account_name"):
+                    return redirect(url_for("study_index"), code=303)
+                flash("表单已过期，请重新填写后提交。", "account_form")
+                return redirect(url_for(request.endpoint), code=303)
             abort(400, description="页面已过期，请刷新后重试。")
 
 
@@ -89,6 +94,9 @@ def prevent_form_caching(response):
 def show_form(register, username="", error=None, status=200, *, nickname=""):
     if "account_csrf" not in session:
         session["account_csrf"] = secrets.token_urlsafe(32)
+    if request.method == "GET":
+        messages = get_flashed_messages(category_filter=["account_form"])
+        error = error or (messages[-1] if messages else None)
     return render_template(
         "account.html", register=register, username=username, nickname=nickname, error=error,
     ), status
